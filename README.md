@@ -22,19 +22,20 @@ The light allows **only one Bluetooth connection**, so the FluvalConnect app and
 <a id="supported-lights"></a>
 ## Supported lights
 
-The current Fluval Bluetooth generation with five channels on the FFF0 service. The model is detected from the product ID in the Bluetooth advertisement.
+The current Fluval CBOR Bluetooth generation: five-channel lights on the FFF0 service and AquaSky 3.0 (RGBW) on the FACEBD service. The model is detected from the product ID in the Bluetooth advertisement.
 
-| Light | Product ID | Channels | Tested on hardware |
-|:--|:--|:--|:--:|
-| Reef Nano 4.0 LED | 547 | Pink, Cyan, Blue, Purple, Cold white | ✓ |
-| Reef 4.0 LED | 546 | Pink, Cyan, Blue, Purple, Cold white | |
-| A-Sky Aqua 1025mm | 385 | Pink, Cyan, Blue, Purple, Cold white | |
-| Plant 4.0 LED | 545 | Pink, Blue, Cold white, Pure white, Warm white | |
-| Plant Nano 4.0 LED | 548 | Pink, Blue, Cold white, Pure white, Warm white | |
-| Plant PRO LED | 386 | Pink, Blue, Cold white, Pure white, Warm white | |
-| Siena 2.0 | 563 | Pink, Blue, Cold white, Pure white, Warm white | |
+| Light | Product ID | Protocol | Channels | Tested on hardware |
+|:--|:--|:--|:--|:--:|
+| Reef Nano 4.0 LED | 547 | FFF0 | Pink, Cyan, Blue, Purple, Cold white | ✓ |
+| Reef 4.0 LED | 546 | FFF0 | Pink, Cyan, Blue, Purple, Cold white | |
+| A-Sky Aqua 1025mm | 385 | FFF0 | Pink, Cyan, Blue, Purple, Cold white | |
+| Plant 4.0 LED | 545 | FFF0 | Pink, Blue, Cold white, Pure white, Warm white | |
+| Plant Nano 4.0 LED | 548 | FFF0 | Pink, Blue, Cold white, Pure white, Warm white | |
+| Plant PRO LED | 386 | FFF0 | Pink, Blue, Cold white, Pure white, Warm white | |
+| Siena 2.0 | 563 | FFF0 | Pink, Blue, Cold white, Pure white, Warm white | |
+| AquaSky 3.0 LED (e.g. 16641) | 532 | FACEBD | Red, Green, Blue, White | |
 
-The untested lights speak the same protocol as the Reef Nano 4.0, are built from the FluvalConnect app data and tested against a simulated lamp. Own one? Please [report](https://github.com/SH1FT-W/fluval/issues) whether it works, with the diagnostics file. Not supported: the older encrypted generation (Plant 3.0, Marine 3.0, AquaSky 2.0, Wing Nano, Vicenza, Venezia, Roma and others), AquaSky 3.0 (532) and Roma & Shaker 2.0 (564); for those, use MrMooreUK/fluvalble instead.
+The untested lights are built from the FluvalConnect app data and tested against simulated lamps. Own one? Please [report](https://github.com/SH1FT-W/fluval/issues) whether it works, with the diagnostics file. Not supported: the older encrypted generation (Plant 3.0, Marine 3.0, AquaSky 2.0, Wing Nano, Vicenza, Venezia, Roma and others) and Roma & Shaker 2.0 (564); for those, use MrMooreUK/fluvalble instead.
 
 **New in 26.11:** save the lamp's professional program as named profiles and switch between them, and weather effects end properly after a restart. Every change is in the [changelog](CHANGELOG.md).
 
@@ -75,9 +76,10 @@ The entry reloads when the options are saved. Once profiles exist, the options f
 
 | Entity | Shows |
 |:--|:--|
-| `light.<name>_light` | RGB mixed from the five channels, brightness, the lamp's effects, `transition`. Attribute `channels` with the real values in %. |
+| `light.<name>_light` | RGB mixed from the model's LED channels, brightness, the lamp's effects, `transition`. Attribute `channels` with the real values in %. |
 | `number.<name>_pink`, `_cyan`, `_blue`, `_purple`, `_cold_white` | Reef models: one channel each, 0 to 100 %. Above 0 switches on, all at 0 really switches off. |
 | `number.<name>_pink`, `_blue`, `_cold_white`, `_pure_white`, `_warm_white` | Plant models, the same |
+| `number.<name>_red`, `_green`, `_blue`, `_white` | AquaSky 3.0: four RGBW channels, 0 to 100 %, plus 11 native weather/moon effects |
 | `select.<name>_mode` | `manual` (Home Assistant decides the colour), `automatic` or `professional` (the lamp's program) |
 | `select.<name>_profile` | Saved profiles. Picking one writes it into the lamp and switches to `professional`. Shows the one running. |
 | `button.<name>_save_profile` | Save the professional program the lamp holds right now as a new profile |
@@ -236,6 +238,7 @@ When you open an [issue](https://github.com/SH1FT-W/fluval/issues), attach the d
 | Part | What it does |
 |:--|:--|
 | FFF0 service | Commands on FFF2, replies as notifications on FFF1, also through ESPHome Bluetooth proxies. One queue for all commands, firm time limits. |
+| FACEBD service | AquaSky 3.0: raw CBOR commands on `facebd01`, state reads and notifications on `facebd02` (clock sync via Unix ms and UTC offset). |
 | `D1` + CBOR | Mode, power, channels and effects as separate frames, like the app, then a state read as confirmation |
 | `D2` state | The full state, split over several packets and put back together |
 | Polling | On top of notifications: every 30 seconds while connected, every 5 minutes without **Keep connected**, less often after three failures (up to every 5 minutes) |
