@@ -6,7 +6,7 @@
 
 Worauf sich dieses Repo bei Home Assistant verlässt. Bei jeder Änderung am Code mitpflegen.
 
-**Getestet mit:** HA 2026.9.3 (Test-venv), CI-Frühwarnung gegen die neueste HA · **Mindestversion:** 2026.9.0 (`hacs.json`)
+**Getestet mit:** HA 2026.9.3 (Test-venv), zuletzt lokal gegen HA 2026.12.0 (03.12.2026), CI-Frühwarnung gegen die neueste HA · **Mindestversion:** 2026.9.0 (`hacs.json`)
 
 ## Annahmen
 
@@ -22,6 +22,7 @@ Worauf sich dieses Repo bei Home Assistant verlässt. Bei jeder Änderung am Cod
 | `SelectEntity.options` ist in HA eine `cached_property`; `FluvalProfile` überschreibt sie mit einer normalen `property`, damit neue Profile ohne Neuladen in der Auswahl erscheinen. | `select.py` `FluvalProfile` | `tests/test_profiles.py` `test_save_and_apply` (Optionen der Auswahl nach dem Knopf ohne Neuladen) |
 | Zustände über 255 Zeichen schreibt HA nicht (Fehler im Log, Zustand „unknown“) → Profilnamen höchstens 100 Zeichen. | `const.py` `PROFILE_NAME_MAX`, `config_flow.py`, `profiles.py` | `tests/test_profiles.py` `test_options_name_length` |
 | `ConfigEntry.async_create_task` wird beim Entladen **abgewartet** (bis 10 s), `async_create_background_task` dagegen **abgebrochen**. Abfragen/Trennen aus Rückrufen laufen deshalb als Eintrags-Task: abbrechen mitten im Verbindungsaufbau hinterließe eine verwaiste Proxy-Verbindung. | `coordinator.py` `_reconnect`, `_on_advertisement`, `_touch_idle` | `tests/test_integration.py` `test_unload_waits_for_refresh_started_by_advertisement` |
+| `import voluptuous as vol` für Dienst- und Formular-Schemas. Seit HA 2026.12 prüft HA mit probatio und leitet `voluptuous` beim Start darauf um (`install_as_voluptuous` in `homeassistant/__init__.py`); zur Laufzeit gleich, nur mypy gegen 2026.12 meldet Typfehler (`probatio.Schema` erwartet). Umstieg auf `import probatio` erst, wenn die Mindestversion ≥ 2026.12 ist. Fällt die Umleitung weg, brechen Optionen und Dienste. | `__init__.py`, `config_flow.py` | `tests/test_config_flow.py`, `tests/test_integration.py` (CI-Frühwarnung gegen die neueste HA) |
 | Entity-Registry `async_get_entity_id("light", DOMAIN, unique_id)` für das Präfix neuer Entity-IDs. | `__init__.py` `_object_prefix` | `tests/test_integration.py` (Fixture `registered`) |
 
 ## Fremde Integrationen

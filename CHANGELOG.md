@@ -6,6 +6,7 @@
   Only brightness brightened the old mix, only a colour took the old mix's brightness, `set_channels` filled the
   channels not named with old values, and a transition started from the old mix. They now start from what the
   program shows right now, like the channel sliders already did.
+- Checked against Home Assistant 2026.12: works unchanged, no new warnings.
 
 ## 26.11.3 – 05.11.2026
 
