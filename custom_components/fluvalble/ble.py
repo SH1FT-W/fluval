@@ -49,6 +49,8 @@ OPERATION_TIMEOUT = 30.0  # der Befehl selbst, wenn verbunden (Schreiben + BestÃ
 DISCONNECT_TIMEOUT = 5.0
 COMMAND_GAP = 0.2
 CHUNK_GAP = 0.005
+FACEBD_POST_WRITE_DELAY = 0.25  # brief wait for a facebd02 notification before polling GATT after a write
+FACEBD_POLL_STEP = 0.3  # interval between facebd02 re-reads while waiting for written values to apply
 CONNECT_ATTEMPTS = 3
 # Lief eine Verbindung nicht Ã¼ber den bevorzugten Proxy: so lange warten, bis er wieder zuerst versucht wird.
 PREFERRED_RETRY = timedelta(minutes=30)
@@ -104,7 +106,7 @@ class FluvalLink:
         self._full = asyncio.Event()
         self._last_full: dict[Any, Any] | None = None
         self._accumulated: dict[Any, Any] = {}
-        self._expected_keys: set[int] | None = None
+        self._expected_values: dict[int, Any] | None = None
         self._last_write = 0.0
         self._stopped = False
         self.connected_since: Any = None
@@ -160,20 +162,20 @@ class FluvalLink:
                 except NoAnswer:
                     # Nach Programmen oder einem Moduswechsel antwortet die Lampe manchmal erst nach ein paar Sekunden.
                     return await self._status(patient=True)
-            expected = {k for k in values if k != self._proto.key_find}
+            expected = {k: v for k, v in values.items() if k != self._proto.key_find}
             self._full.clear()
             self._last_full = None
             self._accumulated = {}
-            self._expected_keys = expected or None
+            self._expected_values = expected or None
             try:
                 await self._write(self._proto.encode_command(values))
                 self.stats["commands"] += 1
                 try:
-                    return await self._facebd_status(reset=False)
+                    return await self._facebd_status(reset=False, wait_first=True)
                 except NoAnswer:
                     return await self._facebd_status(reset=False, patient=True)
             finally:
-                self._expected_keys = None
+                self._expected_values = None
 
         return await self._run(go)
 
@@ -336,7 +338,7 @@ class FluvalLink:
             raise NoAnswer("Lampe meldet ihren Zustand nicht") from err
         return self._last_full or {}
 
-    async def _facebd_status(self, *, reset: bool, patient: bool = False) -> dict[Any, Any]:
+    async def _facebd_status(self, *, reset: bool, patient: bool = False, wait_first: bool = False) -> dict[Any, Any]:
         client = self._client
         if client is None or not client.is_connected:
             raise ConnectFailed("nicht verbunden")
@@ -344,31 +346,47 @@ class FluvalLink:
             self._full.clear()
             self._last_full = None
             self._accumulated = {}
-            self._expected_keys = None
-        for char in self._read_chars:
-            try:
-                async with asyncio.timeout(WRITE_TIMEOUT):
-                    raw = await client.read_gatt_char(char)
-            except BleakError as err:
-                _LOGGER.debug("%s: Lesen von %s gescheitert: %s", self.name, char.uuid, err)
-                continue
-            frame = protocol.FrameAssembler(framed=False).feed(bytes(raw))
-            if frame is not None:
-                self._ingest(frame)
+            self._expected_values = None
+        timeout = CONFIRM_RETRY_TIMEOUT if patient else STATUS_TIMEOUT
+        deadline = time.monotonic() + timeout
+        if wait_first and not self._full.is_set() and FACEBD_POST_WRITE_DELAY > 0:
+            with contextlib.suppress(TimeoutError):
+                async with asyncio.timeout(min(FACEBD_POST_WRITE_DELAY, timeout)):
+                    await self._full.wait()
+        while not self._full.is_set():
+            for char in self._read_chars:
+                try:
+                    async with asyncio.timeout(WRITE_TIMEOUT):
+                        raw = await client.read_gatt_char(char)
+                except BleakError as err:
+                    _LOGGER.debug("%s: Lesen von %s gescheitert: %s", self.name, char.uuid, err)
+                    continue
+                frame = protocol.FrameAssembler(framed=False).feed(bytes(raw))
+                if frame is not None:
+                    self._ingest(frame)
+                if self._full.is_set():
+                    break
             if self._full.is_set():
                 break
-        if not self._full.is_set():
-            try:
-                async with asyncio.timeout(CONFIRM_RETRY_TIMEOUT if patient else STATUS_TIMEOUT):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                if self._expected_values is not None and self._accumulated:
+                    # Lamp answered with a different value (refused or still stale): let coordinator retry/report.
+                    return dict(self._accumulated)
+                raise NoAnswer("Lampe meldet ihren Zustand nicht")
+            step = min(remaining, FACEBD_POLL_STEP) if self._read_chars else remaining
+            with contextlib.suppress(TimeoutError):
+                async with asyncio.timeout(max(step, 0.001)):
                     await self._full.wait()
-            except TimeoutError as err:
-                raise NoAnswer("Lampe meldet ihren Zustand nicht") from err
         return self._last_full or dict(self._accumulated)
 
     def _facebd_ready(self) -> bool:
-        if self._proto.is_full_status(self._accumulated):
-            return True
-        return self._expected_keys is not None and self._expected_keys <= self._accumulated.keys()
+        if self._expected_values is not None:
+            return all(
+                k in self._accumulated and _facebd_value_matches(k, self._accumulated[k], v)
+                for k, v in self._expected_values.items()
+            )
+        return self._proto.is_full_status(self._accumulated)
 
     def _skip_preferred(self) -> None:
         self.preferred_retry_at = dt_util.utcnow() + PREFERRED_RETRY
@@ -486,6 +504,13 @@ def _client_class(address: str, preferred: str | None) -> type[BleakClient]:
             return super()._async_get_best_available_backend_and_device(manager)
 
     return PreferredProxyClient
+
+
+def _facebd_value_matches(key: int, actual: Any, target: Any) -> bool:
+    """Compare FACEBD wire values strictly, allowing 12-slot firmware padding on Pro keys 121/122."""
+    if key in (protocol.FACEBD_KEY_PRO_TIMES, protocol.FACEBD_KEY_PRO_LEVELS) and isinstance(actual, type(target)):
+        actual = actual[: len(target)]
+    return type(actual) is type(target) and actual == target
 
 
 def _get_characteristic(client: BleakClient, uuid: str) -> BleakGATTCharacteristic | None:

@@ -649,7 +649,11 @@ def decode_pro(blob: Any) -> tuple[ProPoint, ...] | None:
 def decode_facebd_pro(
     data: Mapping[Any, Any], channel_count: int = len(FACEBD_KEY_CHANNELS)
 ) -> tuple[ProPoint, ...] | None:
-    """Decode FACEBD Professional-schedule fields (keys 120–122)."""
+    """Decode FACEBD Professional-schedule fields (keys 120–122).
+
+    AquaSky 3.0 firmware returns keys 121 and 122 as fixed 12-slot padded buffers (12 times, 48 level bytes)
+    even when key 120 holds fewer active points, so only the first ``count`` entries are decoded.
+    """
     count = data.get(FACEBD_KEY_PRO_COUNT)
     times = data.get(FACEBD_KEY_PRO_TIMES)
     levels = data.get(FACEBD_KEY_PRO_LEVELS)
@@ -660,10 +664,11 @@ def decode_facebd_pro(
         or not isinstance(levels, bytes)
     ):
         return None
-    if not 0 <= count <= PRO_MAX_POINTS or len(times) != count or len(levels) != count * channel_count:
+    if not 0 <= count <= PRO_MAX_POINTS or len(times) < count or len(levels) < count * channel_count:
         return None
     points = []
-    for i, minute in enumerate(times):
+    for i in range(count):
+        minute = times[i]
         if isinstance(minute, bool) or not isinstance(minute, int) or not 0 <= minute < 1440:
             return None
         rec = levels[i * channel_count : (i + 1) * channel_count]

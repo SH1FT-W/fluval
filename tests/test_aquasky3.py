@@ -147,6 +147,9 @@ class FakeFacebdClient:
             raise BleakError("Read not permitted on facebd81")
         if self.lamp.read_fails or self.lamp.silent:
             raise BleakError("Read failed")
+        if self.lamp.stale_reads:
+            self.lamp.stale_reads -= 1
+            return bytearray(protocol.cbor_encode(self.lamp.stale_status or self.lamp.full_status()))
         if self.lamp.late:
             self.lamp.late -= 1
             return bytearray()
@@ -223,8 +226,8 @@ class FakeFacebdLamp:
         self.day = bytes((25, 25, 50, 100))
         self.night = bytes((0, 0, 5, 0))
         self.pro_count = 4
-        self.pro_times = [540, 600, 1200, 1320]
-        self.pro_levels = bytes((0, 0, 0, 0, 20, 40, 60, 100, 10, 0, 30, 0, 0, 0, 0, 0))
+        self.pro_times = [540, 600, 1200, 1320] + [0] * 8  # real firmware pads key 121 to 12 slots
+        self.pro_levels = bytes((0, 0, 0, 0, 20, 40, 60, 100, 10, 0, 30, 0, 0, 0, 0, 0)) + bytes(32)  # 48 bytes
         # Mon-Fri 12:00-12:30 Lightning (code 2 on AquaSky 3.0)
         self.effect_schedule = bytes((0x80 | 0b0111110, 12, 0, 12, 30, 2)) + bytes(36)
         self.via = "02:00:00:00:00:A1"
@@ -239,6 +242,8 @@ class FakeFacebdLamp:
         self.notify_on_write = True
         self.silent = False
         self.late = 0
+        self.stale_reads = 0
+        self.stale_status: dict[int, Any] | None = None
         self.ignore = 0
         self.client: FakeFacebdClient | None = None
         self.connects = 0
@@ -288,9 +293,11 @@ class FakeFacebdLamp:
         if FACEBD_KEY_PRO_COUNT in values:
             self.pro_count = values[FACEBD_KEY_PRO_COUNT]
         if FACEBD_KEY_PRO_TIMES in values:
-            self.pro_times = values[FACEBD_KEY_PRO_TIMES]
+            times = list(values[FACEBD_KEY_PRO_TIMES])
+            self.pro_times = times + [0] * (12 - len(times))
         if FACEBD_KEY_PRO_LEVELS in values:
-            self.pro_levels = values[FACEBD_KEY_PRO_LEVELS]
+            levels = bytes(values[FACEBD_KEY_PRO_LEVELS])
+            self.pro_levels = levels + bytes(48 - len(levels))
         if FACEBD_KEY_EFFECT_SCHEDULE in values:
             self.effect_schedule = values[FACEBD_KEY_EFFECT_SCHEDULE]
         return {k: v for k, v in values.items() if k != protocol.KEY_FIND}
@@ -436,7 +443,14 @@ def test_facebd_state_merge_auto_pro_and_errors():
     encoded = FACEBD_PROTOCOL.encode_pro(pts)
     assert encoded == {120: 2, 121: [480, 600], 122: bytes((0, 0, 0, 0, 10, 20, 30, 40))}
     assert FACEBD_PROTOCOL.decode_pro(encoded) == (ProPoint(480, (0, 0, 0, 0)), ProPoint(600, (10, 20, 30, 40)))
-    assert FACEBD_PROTOCOL.decode_pro({120: 0, 121: [], 122: b""}) == ()
+    # Padded 12-slot firmware readback (as sent by real AquaSky 3.0 firmware v5)
+    padded = {
+        120: 2,
+        121: [480, 600, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        122: bytes((0, 0, 0, 0, 10, 20, 30, 40)) + bytes(40),
+    }
+    assert FACEBD_PROTOCOL.decode_pro(padded) == (ProPoint(480, (0, 0, 0, 0)), ProPoint(600, (10, 20, 30, 40)))
+    assert FACEBD_PROTOCOL.decode_pro({120: 0, 121: [0] * 12, 122: bytes(48)}) == ()
 
     with pytest.raises(ProtocolError):
         FACEBD_PROTOCOL.encode_pro([ProPoint(480, (1, 2, 3, 4, 5))])  # wrong channel count
@@ -637,7 +651,8 @@ async def test_aquasky_commands_effects_and_programs(
         blocking=True,
     )
     assert facebd_lamp.mode == 2
-    assert facebd_lamp.pro_count == 3 and facebd_lamp.pro_times == [480, 720, 1260]
+    assert facebd_lamp.pro_count == 3 and facebd_lamp.pro_times[:3] == [480, 720, 1260]
+    assert len(facebd_lamp.pro_times) == 12 and len(facebd_lamp.pro_levels) == 48
     programs = await hass.services.async_call(
         DOMAIN, "get_programs", {"entity_id": "light.aquasky_light"}, blocking=True, return_response=True
     )
@@ -833,3 +848,26 @@ async def test_facebd_edge_cases(hass: HomeAssistant, facebd_lamp: FakeFacebdLam
     entry_default.add_to_hass(hass)
     flow = await hass.config_entries.options.async_init(entry_default.entry_id)
     assert flow["type"] is FlowResultType.FORM and flow["step_id"] == "settings"
+
+
+async def test_facebd_stale_readback_waits_for_thunderstorm_and_refusal(
+    hass: HomeAssistant, aquasky: MockConfigEntry, facebd_lamp: FakeFacebdLamp
+):
+    """After a write, stale facebd02 reads with the old value must not terminate confirmation prematurely."""
+    facebd_lamp.notify_on_write = False
+    facebd_lamp.stale_status = facebd_lamp.full_status()  # still has effect=0
+    facebd_lamp.stale_reads = 2  # first 2 reads return stale effect=0, 3rd returns effect=1
+    with patch("custom_components.fluvalble.ble.FACEBD_POST_WRITE_DELAY", 0.005):
+        await hass.services.async_call(
+            "light", "turn_on", {"entity_id": "light.aquasky_light", "effect": "thunderstorm"}, blocking=True
+        )
+    assert facebd_lamp.effect == 1 and hass.states.get("light.aquasky_light").attributes["effect"] == "thunderstorm"
+    assert facebd_lamp.stale_reads == 0
+
+    # When the lamp genuinely refuses a command (keeps reporting the old value), coordinator reports not_confirmed.
+    facebd_lamp.ignore = 2
+    with pytest.raises(HomeAssistantError, match="did not take the command"):
+        await hass.services.async_call(
+            "light", "turn_on", {"entity_id": "light.aquasky_light", "effect": "full_moon"}, blocking=True
+        )
+    assert facebd_lamp.effect == 1
