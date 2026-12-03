@@ -30,10 +30,7 @@ from .color import levels_to_rgb, rgb_to_levels
 from .const import DOMAIN, WEEKDAYS
 from .entity import FluvalEntity
 from .protocol import (
-    EFFECT_NAMES,
     EFFECT_NONE,
-    EFFECTS,
-    OLD_EFFECT_NAMES,
     EffectWindow,
     Levels,
     ProPoint,
@@ -55,14 +52,17 @@ def scaled(levels: Levels, brightness: int) -> Levels:
     target = brightness / 2.55
     if top == 0:
         return levels
-    return tuple(clamp(v * target / top) for v in levels)  # type: ignore[return-value]
+    return tuple(clamp(v * target / top) for v in levels)
 
 
 class FluvalLight(FluvalEntity, LightEntity):
     _platform = "light"
     _attr_supported_color_modes = {ColorMode.RGB}  # noqa: RUF012 (HA-Konvention)
     _attr_supported_features = LightEntityFeature.EFFECT | LightEntityFeature.TRANSITION
-    _attr_effect_list = [EFFECT_NONE, *EFFECTS]  # noqa: RUF012
+
+    @property
+    def effect_list(self) -> list[str]:
+        return [EFFECT_NONE, *self.coordinator.product.effects]
 
     @property
     def is_on(self) -> bool:
@@ -74,7 +74,7 @@ class FluvalLight(FluvalEntity, LightEntity):
 
     @property
     def effect(self) -> str:
-        return EFFECT_NAMES.get(self.coordinator.state.effect or 0, EFFECT_NONE)
+        return self.coordinator.product.effect_names.get(self.coordinator.state.effect or 0, EFFECT_NONE)
 
     @property
     def brightness(self) -> int | None:
@@ -87,8 +87,8 @@ class FluvalLight(FluvalEntity, LightEntity):
         if self.coordinator.state.effect:
             return None
         levels = self.coordinator.shown_levels
-        xyz = self.coordinator.product.xyz
-        return levels_to_rgb(levels if any(levels) else self.coordinator.on_levels(), xyz)
+        p = self.coordinator.product
+        return levels_to_rgb(levels if any(levels) else self.coordinator.on_levels(), p.xyz, rgbw=p.rgbw)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -98,8 +98,9 @@ class FluvalLight(FluvalEntity, LightEntity):
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         c = self.coordinator
+        p = c.product
         if (effect := kwargs.get(ATTR_EFFECT)) is not None:
-            await c.async_set_effect(EFFECTS.get(effect) or OLD_EFFECT_NAMES.get(effect, 0))
+            await c.async_set_effect(p.effects.get(effect) or p.old_effect_names.get(effect, 0))
             return
         rgb, brightness = kwargs.get(ATTR_RGB_COLOR), kwargs.get(ATTR_BRIGHTNESS)
         if rgb is None and brightness is None:
@@ -115,7 +116,9 @@ class FluvalLight(FluvalEntity, LightEntity):
         base = program if program is not None and any(program) else c.on_levels()
         if rgb is not None:
             current = max(base) * 2.55 if self.is_on else 255
-            levels = rgb_to_levels(tuple(rgb), int(brightness if brightness is not None else current), c.product.xyz)
+            levels = rgb_to_levels(
+                tuple(rgb), int(brightness if brightness is not None else current), p.xyz, rgbw=p.rgbw
+            )
         else:
             levels = scaled(base, int(brightness or 255))
         await c.async_fade(levels, kwargs.get(ATTR_TRANSITION))
@@ -124,7 +127,7 @@ class FluvalLight(FluvalEntity, LightEntity):
         """Wirklich aus (Licht-aus-Befehl). Die Kanalwerte bleiben für das nächste Einschalten."""
         c = self.coordinator
         if kwargs.get(ATTR_TRANSITION) and self.is_on:
-            await c.async_fade((0, 0, 0, 0, 0), kwargs[ATTR_TRANSITION])
+            await c.async_fade(c.product.off_levels, kwargs[ATTR_TRANSITION])
             return
         await c.async_set_power(False)
 
@@ -139,22 +142,30 @@ class FluvalLight(FluvalEntity, LightEntity):
                 translation_placeholders={"channels": ", ".join(unknown), "valid": ", ".join(names)},
             )
         levels = tuple(channels.get(name, value) for name, value in zip(names, c.shown_levels, strict=True))
-        await c.async_fade(levels, transition)  # type: ignore[arg-type]
+        await c.async_fade(levels, transition)
 
     async def async_set_timed_effects(self, windows: list[dict[str, Any]]) -> None:
         """Dienst fluvalble.set_timed_effects: bis zu 7 Zeitfenster in die Lampe schreiben (leer = alle löschen)."""
-        await self.coordinator.async_set_timed_effects(
-            [
+        effects = self.coordinator.product.effects
+        parsed: list[EffectWindow] = []
+        for w in windows:
+            effect_code = effects.get(w["effect"])
+            if effect_code is None:
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN,
+                    translation_key="unknown_effect",
+                    translation_placeholders={"effect": str(w["effect"]), "valid": ", ".join(effects)},
+                )
+            parsed.append(
                 EffectWindow(
                     w["start"],
                     w["end"],
-                    EFFECTS[w["effect"]],
+                    effect_code,
                     tuple(sorted(WEEKDAYS[d] for d in w.get("weekdays") or WEEKDAYS)),
                     w.get("enabled", True),
                 )
-                for w in windows
-            ]
-        )
+            )
+        await self.coordinator.async_set_timed_effects(parsed)
 
     async def async_set_pro_program(self, points: list[dict[str, Any]], activate: bool = True) -> None:
         """Dienst fluvalble.set_pro_program: Tagesablauf als Profi-Programm in die Lampe."""

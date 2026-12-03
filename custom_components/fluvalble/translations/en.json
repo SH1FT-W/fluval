@@ -78,10 +78,17 @@
           "effect": {
             "state": {
               "off": "Off",
-              "crescent_moon": "Crescent moon",
-              "partly_cloudy": "Partly cloudy",
+              "thunderstorm": "Thunderstorm",
               "lightning": "Lightning",
-              "sun_and_lightning": "Sun and lightning"
+              "sun_and_lightning": "Sun and lightning",
+              "colour_cycle": "Colour cycle",
+              "mostly_sunny": "Mostly sunny",
+              "partly_sunny": "Partly sunny",
+              "partly_cloudy": "Partly cloudy",
+              "mostly_cloudy": "Mostly cloudy",
+              "full_moon": "Full moon",
+              "half_moon": "Half moon",
+              "crescent_moon": "Crescent moon"
             }
           }
         }
@@ -108,6 +115,15 @@
       },
       "warm_white": {
         "name": "Warm white"
+      },
+      "red": {
+        "name": "Red"
+      },
+      "green": {
+        "name": "Green"
+      },
+      "white": {
+        "name": "White"
       },
       "weather_effect_minutes": {
         "name": "Weather effect duration"
@@ -217,6 +233,18 @@
           "name": "Warm white",
           "description": "Warm white channel (Plant models)"
         },
+        "red": {
+          "name": "Red",
+          "description": "Red channel (AquaSky 3.0)"
+        },
+        "green": {
+          "name": "Green",
+          "description": "Green channel (AquaSky 3.0)"
+        },
+        "white": {
+          "name": "White",
+          "description": "White channel (AquaSky 3.0)"
+        },
         "transition": {
           "name": "Transition",
           "description": "Fade over this many seconds."
@@ -239,11 +267,11 @@
     },
     "set_pro_program": {
       "name": "Set professional program",
-      "description": "Writes a daily schedule (up to 12 points with time and the 5 channels) as professional program into the lamp; it fades between points itself and runs without Home Assistant.",
+      "description": "Writes a daily schedule (up to 12 points with time and the model's channels) as professional program into the lamp; it fades between points itself and runs without Home Assistant.",
       "fields": {
         "points": {
           "name": "Points",
-          "description": "List of time (HH:MM) and the channels of the model (0–100): Reef pink, cyan, blue, purple, cold_white; Plant pink, blue, cold_white, pure_white, warm_white. Missing channels are 0."
+          "description": "List of time (HH:MM) and the channels of the model (0–100): Reef pink, cyan, blue, purple, cold_white; Plant pink, blue, cold_white, pure_white, warm_white; AquaSky 3.0 red, green, blue, white. Missing channels are 0."
         },
         "activate": {
           "name": "Switch to professional",
@@ -279,6 +307,9 @@
     },
     "unknown_channel": {
       "message": "This lamp has no channel {channels}. Channels: {valid}."
+    },
+    "unknown_effect": {
+      "message": "This lamp does not support effect {effect}. Supported effects: {valid}."
     },
     "unknown_profile": {
       "message": "There is no saved profile named {name}."
