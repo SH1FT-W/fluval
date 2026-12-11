@@ -79,6 +79,7 @@ FACEBD_KEY_TZ_OFFSET: Final = 101
 FACEBD_KEY_CLOCK_MS: Final = 102
 FACEBD_KEY_MODE: Final = 103
 FACEBD_KEY_POWER: Final = 104
+FACEBD_KEY_PRESETS: Final = (105, 106, 107, 108)
 FACEBD_KEY_EFFECT: Final = 109
 FACEBD_KEY_CHANNELS: Final = (110, 111, 112, 113)
 FACEBD_KEY_SUNRISE: Final = 114
@@ -336,6 +337,7 @@ class WireProtocol:
     key_channels: tuple[int, ...]
     key_effect: int
     key_effect_schedule: int
+    key_presets: tuple[int, ...] = ()
     key_find: int = KEY_FIND
 
     def encode_command(self, values: Mapping[int, Any]) -> bytes:
@@ -346,6 +348,36 @@ class WireProtocol:
 
     def clock_packets(self, now: datetime) -> list[bytes]:
         return [clock_packet(now)] if self.framed else facebd_clock_packets(now)
+
+    def encode_auto(self, auto: AutoProgram) -> dict[int, Any]:
+        """Encode an AutoProgram into CBOR key/value pairs for this wire protocol."""
+        n = len(self.key_channels)
+        if not (0 <= auto.sunrise < 1440 and 0 <= auto.sunset < 1440):
+            raise ProtocolError("ungültige Uhrzeit")
+        if not (0 <= auto.sunrise_ramp <= 240 and 0 <= auto.sunset_ramp <= 240):
+            raise ProtocolError("Rampe muss zwischen 0 und 240 Minuten liegen")
+        if auto.sleep is not None and not 0 <= auto.sleep < 1440:
+            raise ProtocolError("ungültige Schlafenszeit")
+        if len(auto.day) != n or len(auto.night) != n:
+            raise ProtocolError(f"{n} Kanäle erforderlich")
+        day = bytes(clamp(v) for v in auto.day)
+        night = bytes(clamp(v) for v in auto.night)
+        if self.framed:
+            sleep_bytes = b"\xff\xff" if auto.sleep is None else bytes((auto.sleep // 60, auto.sleep % 60))
+            return {
+                KEY_SUNRISE: bytes((auto.sunrise // 60, auto.sunrise % 60, auto.sunrise_ramp)),
+                KEY_SUNSET: bytes((auto.sunset // 60, auto.sunset % 60, auto.sunset_ramp)),
+                KEY_SLEEP: sleep_bytes,
+                KEY_DAY_LEVELS: day,
+                KEY_NIGHT_LEVELS: night,
+            }
+        return {
+            FACEBD_KEY_SUNRISE: [auto.sunrise, (auto.sunrise + auto.sunrise_ramp) % 1440],
+            FACEBD_KEY_SUNSET: [(auto.sunset - auto.sunset_ramp) % 1440, auto.sunset],
+            FACEBD_KEY_SLEEP: 0xFFFF if auto.sleep is None else auto.sleep,
+            FACEBD_KEY_DAY_LEVELS: day,
+            FACEBD_KEY_NIGHT_LEVELS: night,
+        }
 
     def encode_pro(self, points: list[ProPoint]) -> dict[int, Any]:
         if self.framed:
@@ -388,6 +420,7 @@ FACEBD_PROTOCOL: Final = WireProtocol(
     key_channels=FACEBD_KEY_CHANNELS,
     key_effect=FACEBD_KEY_EFFECT,
     key_effect_schedule=FACEBD_KEY_EFFECT_SCHEDULE,
+    key_presets=FACEBD_KEY_PRESETS,
 )
 
 
@@ -509,6 +542,7 @@ class LampState:
     auto: AutoProgram | None = None
     pro: tuple[ProPoint, ...] | None = None
     effect_windows: tuple[EffectWindow, ...] | None = None
+    presets: dict[int, Levels] = field(default_factory=dict)
     raw: dict[int, Any] = field(default_factory=dict)
 
     @property
@@ -553,6 +587,16 @@ class LampState:
             changes["pro"] = pro
         if (windows := proto.decode_effect_schedule(update)) is not None:
             changes["effect_windows"] = windows
+        if proto.key_presets:
+            n = len(proto.key_channels)
+            presets = dict(self.presets)
+            changed = False
+            for slot, key in enumerate(proto.key_presets, start=1):
+                if key in update and (preset := _levels(update[key], n)) is not None:
+                    presets[slot] = preset
+                    changed = True
+            if changed:
+                changes["presets"] = presets
         return replace(self, **changes)
 
 

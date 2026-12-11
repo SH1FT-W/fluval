@@ -26,6 +26,7 @@
         "title": "Options",
         "menu_options": {
           "settings": "Settings",
+          "presets_menu": "Colour presets",
           "profiles": "Rename or delete a profile"
         }
       },
@@ -40,6 +41,35 @@
           "keep_connected": "On: Home Assistant stays connected (fast, keeps the state). Off: connects only briefly, so the Fluval app can be used in between.",
           "weather_entity": "On thunderstorms (and optionally clouds) the lamp briefly plays the matching effect and returns to its mix – at most once per hour, only while the light is on.",
           "preferred_proxy": "First connection attempt goes through this Bluetooth proxy (signal in brackets, if it currently sees the lamp). If it does not see the lamp, has no free slot or fails, another one is used automatically; the preferred one is tried again after 30 minutes."
+        }
+      },
+      "presets_menu": {
+        "title": "Colour presets",
+        "menu_options": {
+          "save_preset": "Save current colours as preset",
+          "presets": "Rename or delete a custom preset"
+        }
+      },
+      "save_preset": {
+        "title": "Save colour preset",
+        "description": "Saves the lamp's current channel mix ({levels} %) as a selectable preset in Home Assistant.",
+        "data": {
+          "name": "Preset name"
+        }
+      },
+      "presets": {
+        "title": "Custom colour presets",
+        "description": "Built-in RGBW presets and lamp presets (P1–P4) stay fixed; select a custom preset to rename or delete it.",
+        "data": {
+          "color_presets": "Preset"
+        }
+      },
+      "preset": {
+        "title": "Preset {name}",
+        "description": "Channels (%): {levels}",
+        "data": {
+          "name": "Name",
+          "delete": "Delete preset"
         }
       },
       "profiles": {
@@ -60,11 +90,14 @@
     },
     "error": {
       "name_empty": "Please enter a name.",
-      "name_taken": "Another profile already has this name.",
-      "name_too_long": "The name may have at most 100 characters."
+      "name_taken": "That name is already in use.",
+      "name_too_long": "The name may have at most 100 characters.",
+      "too_many_presets": "At most 20 custom colour presets can be saved. Delete one first.",
+      "no_lamp_state": "The lamp has not reported its current state yet."
     },
     "abort": {
-      "profile_gone": "The profile no longer exists. Please open the options again."
+      "profile_gone": "The profile no longer exists. Please open the options again.",
+      "preset_gone": "The colour preset no longer exists. Please open the options again."
     }
   },
   "entity": {
@@ -137,6 +170,26 @@
           "automatic": "Automatic",
           "professional": "Professional"
         }
+      },
+      "effect": {
+        "name": "Effect",
+        "state": {
+          "off": "Off",
+          "thunderstorm": "Thunderstorm",
+          "lightning": "Lightning",
+          "sun_and_lightning": "Sun and lightning",
+          "colour_cycle": "Colour cycle",
+          "mostly_sunny": "Mostly sunny",
+          "partly_sunny": "Partly sunny",
+          "partly_cloudy": "Partly cloudy",
+          "mostly_cloudy": "Mostly cloudy",
+          "full_moon": "Full moon",
+          "half_moon": "Half moon",
+          "crescent_moon": "Crescent moon"
+        }
+      },
+      "preset": {
+        "name": "Preset"
       },
       "weather_effects": {
         "name": "Effects from weather",
@@ -278,6 +331,64 @@
           "description": "Switch the mode to professional afterwards."
         }
       }
+    },
+    "set_auto_program": {
+      "name": "Set automatic program",
+      "description": "Writes sunrise, sunset, sleep time, and daytime/nighttime channel levels to the lamp's Automatic schedule.",
+      "fields": {
+        "sunrise": {
+          "name": "Sunrise",
+          "description": "Sunrise start time (HH:MM)."
+        },
+        "sunrise_ramp_min": {
+          "name": "Sunrise ramp (minutes)",
+          "description": "Duration of the sunrise fade in minutes (0–240)."
+        },
+        "sunset": {
+          "name": "Sunset",
+          "description": "Sunset end time (HH:MM)."
+        },
+        "sunset_ramp_min": {
+          "name": "Sunset ramp (minutes)",
+          "description": "Duration of the sunset fade in minutes (0–240)."
+        },
+        "sleep": {
+          "name": "Sleep time",
+          "description": "Time the lamp turns off for the night (HH:MM). Omit to disable sleep."
+        },
+        "day": {
+          "name": "Daytime channels",
+          "description": "Mapping of model channel names to 0–100 % daytime levels."
+        },
+        "night": {
+          "name": "Nighttime channels",
+          "description": "Mapping of model channel names to 0–100 % nighttime levels."
+        },
+        "activate": {
+          "name": "Switch to automatic",
+          "description": "Switch the mode to automatic afterwards."
+        }
+      }
+    },
+    "save_profile": {
+      "name": "Save program as profile",
+      "description": "Saves the professional program currently stored in the lamp under a chosen name (or an automatic name if omitted).",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "Optional name for the saved profile (up to 100 characters)."
+        }
+      }
+    },
+    "save_preset": {
+      "name": "Save colour preset",
+      "description": "Saves the lamp's current channel mix as a local colour preset (only on models that support colour presets).",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "Name for the saved colour preset (up to 100 characters)."
+        }
+      }
     }
   },
   "exceptions": {
@@ -325,6 +436,36 @@
     },
     "pro_unreadable": {
       "message": "The lamp reported no readable professional program (missing or unknown format). Try again."
+    },
+    "profile_name_empty": {
+      "message": "Please enter a profile name."
+    },
+    "profile_name_too_long": {
+      "message": "The name may have at most {max} characters."
+    },
+    "profile_name_taken": {
+      "message": "Another profile is already named {name}."
+    },
+    "bad_auto": {
+      "message": "Invalid automatic program: {error}"
+    },
+    "presets_not_supported": {
+      "message": "This lamp model does not support colour presets."
+    },
+    "unknown_preset": {
+      "message": "There is no colour preset named {name}."
+    },
+    "preset_name_empty": {
+      "message": "Please enter a preset name."
+    },
+    "preset_name_taken": {
+      "message": "A preset named {name} already exists."
+    },
+    "too_many_presets": {
+      "message": "At most {max} custom colour presets can be saved. Delete one in the options first."
+    },
+    "no_lamp_state": {
+      "message": "The lamp has not reported its current state yet."
     }
   },
   "issues": {

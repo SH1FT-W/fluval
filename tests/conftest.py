@@ -189,6 +189,16 @@ class FakeLamp:
         for i, key in enumerate(protocol.KEY_CHANNELS):
             if key in values:
                 self.channels[i] = values[key]
+        if 8 in values:
+            self.sunrise = values[8]
+        if 9 in values:
+            self.sunset = values[9]
+        if 10 in values:
+            self.sleep = values[10]
+        if 11 in values:
+            self.day = values[11]
+        if 12 in values:
+            self.night = values[12]
         if 14 in values:
             self.effect = values[14]
         if 15 in values:

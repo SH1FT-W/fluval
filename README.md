@@ -81,8 +81,10 @@ The entry reloads when the options are saved. Once profiles exist, the options f
 | `number.<name>_pink`, `_blue`, `_cold_white`, `_pure_white`, `_warm_white` | Plant models, the same |
 | `number.<name>_red`, `_green`, `_blue`, `_white` | AquaSky 3.0: four RGBW channels, 0 to 100 %, plus 11 native weather/moon effects |
 | `select.<name>_mode` | `manual` (Home Assistant decides the colour), `automatic` or `professional` (the lamp's program) |
+| `select.<name>_effect` | One-click native lamp effects (`off` plus 4 effects on Reef/Plant or 11 on AquaSky 3.0) |
+| `select.<name>_preset` | AquaSky 3.0 only: built-in RGBW colour presets, onboard lamp presets (`Lamp P1`–`Lamp P4`), and up to 20 local custom presets |
 | `select.<name>_profile` | Saved profiles. Picking one writes it into the lamp and switches to `professional`. Shows the one running. |
-| `button.<name>_save_profile` | Save the professional program the lamp holds right now as a new profile |
+| `button.<name>_save_profile` | Save the professional program the lamp holds right now as a new profile (or use `fluvalble.save_profile` with a custom `name`) |
 | `switch.<name>_hold_state` | Home Assistant restores what it last set (late echoes, the lamp's own scene after power-on or a power cut), at most once a minute |
 
 <details>
@@ -147,6 +149,36 @@ data:
     - { time: "10:00", pink: 22, cyan: 77, blue: 100, purple: 66, cold_white: 44 }
     - { time: "19:00", pink: 22, cyan: 77, blue: 100, purple: 66, cold_white: 44 }
     - { time: "21:00", blue: 5 }
+```
+
+</details>
+
+<details>
+<summary>Automatic schedule with <code>fluvalble.set_auto_program</code> and custom colour presets with <code>fluvalble.save_preset</code></summary>
+
+```yaml
+action: fluvalble.set_auto_program
+target:
+  entity_id: light.aquasky_light
+data:
+  sunrise: "07:30"
+  sunrise_ramp_min: 45
+  sunset: "19:30"
+  sunset_ramp_min: 30
+  sleep: "22:30"
+  day: { red: 35, green: 35, blue: 20, white: 80 }
+  night: { blue: 5 }
+  activate: true
+```
+
+On models that support colour presets (AquaSky 3.0), save the lamp's current RGBW mix locally via **Configure → Colour presets** or:
+
+```yaml
+action: fluvalble.save_preset
+target:
+  entity_id: light.aquasky_light
+data:
+  name: "Feeding Glow"
 ```
 
 </details>

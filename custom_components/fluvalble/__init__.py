@@ -35,6 +35,7 @@ type FluvalConfigEntry = ConfigEntry[FluvalCoordinator]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 _PERCENT = vol.All(vol.Coerce(int), vol.Range(min=0, max=100))
 _PRO_CHANNELS: dict[vol.Marker, object] = {vol.Optional(c, default=0): _PERCENT for c in ALL_CHANNELS}
+_AUTO_CHANNELS: dict[vol.Marker, object] = {vol.Optional(c): _PERCENT for c in ALL_CHANNELS}
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -97,6 +98,39 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             vol.Optional("activate", default=True): cv.boolean,
         },
         func="async_set_pro_program",
+    )
+    service.async_register_platform_entity_service(
+        hass,
+        DOMAIN,
+        "set_auto_program",
+        entity_domain=LIGHT_DOMAIN,
+        schema={
+            vol.Required("sunrise"): _minutes,
+            vol.Optional("sunrise_ramp_min", default=60): vol.All(vol.Coerce(int), vol.Range(min=0, max=240)),
+            vol.Required("sunset"): _minutes,
+            vol.Optional("sunset_ramp_min", default=60): vol.All(vol.Coerce(int), vol.Range(min=0, max=240)),
+            vol.Optional("sleep"): _minutes,
+            vol.Optional("day", default={}): vol.Schema(_AUTO_CHANNELS),
+            vol.Optional("night", default={}): vol.Schema(_AUTO_CHANNELS),
+            vol.Optional("activate", default=True): cv.boolean,
+        },
+        func="async_set_auto_program",
+    )
+    service.async_register_platform_entity_service(
+        hass,
+        DOMAIN,
+        "save_profile",
+        entity_domain=LIGHT_DOMAIN,
+        schema={vol.Optional("name"): cv.string},
+        func="async_save_profile",
+    )
+    service.async_register_platform_entity_service(
+        hass,
+        DOMAIN,
+        "save_preset",
+        entity_domain=LIGHT_DOMAIN,
+        schema={vol.Required("name"): cv.string},
+        func="async_save_preset",
     )
     return True
 
