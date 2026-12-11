@@ -21,7 +21,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.fluvalble import color, profiles, protocol
+from custom_components.fluvalble import color, light as light_mod, profiles, protocol
 from custom_components.fluvalble.const import DOMAIN
 from custom_components.fluvalble.diagnostics import async_get_config_entry_diagnostics
 from custom_components.fluvalble.products import AQUASKY_PRODUCT, AQUASKY_XYZ, PRODUCTS, has_facebd_service
@@ -871,3 +871,35 @@ async def test_facebd_stale_readback_waits_for_thunderstorm_and_refusal(
             "light", "turn_on", {"entity_id": "light.aquasky_light", "effect": "full_moon"}, blocking=True
         )
     assert facebd_lamp.effect == 1
+
+
+async def test_aquasky_native_rgbw_color_mode(
+    hass: HomeAssistant, aquasky: MockConfigEntry, facebd_lamp: FakeFacebdLamp
+):
+    """RGBW lamps expose native ColorMode.RGBW with White slider while Reef/Plant remain ColorMode.RGB."""
+    assert light_mod.scaled((0, 0, 0, 0), 128) == (0, 0, 0, 0)
+    assert light_mod.levels_to_rgbw((0, 0, 0, 0)) == (0, 0, 0, 0)
+    assert light_mod.rgbw_to_levels((0, 0, 0, 0), 255) == (0, 0, 0, 0)
+
+    light = hass.states.get("light.aquasky_light")
+    assert light is not None
+    assert light.attributes["supported_color_modes"] == ["rgbw"]
+    assert light.attributes["color_mode"] == "rgbw"
+    assert light.attributes["rgbw_color"] == (32, 64, 96, 255)
+
+    await hass.services.async_call(
+        "light",
+        "turn_on",
+        {"entity_id": "light.aquasky_light", "rgbw_color": [255, 128, 0, 255], "brightness": 255},
+        blocking=True,
+    )
+    assert facebd_lamp.channels == [100, 50, 0, 100]
+    assert hass.states.get("light.aquasky_light").attributes["rgbw_color"] == (255, 128, 0, 255)
+
+    await hass.services.async_call(
+        "light", "turn_on", {"entity_id": "light.aquasky_light", "effect": "thunderstorm"}, blocking=True
+    )
+    fx_light = hass.states.get("light.aquasky_light")
+    assert fx_light.attributes["color_mode"] == "onoff"
+    ent = light_mod.FluvalLight(aquasky.runtime_data, "light", "light")
+    assert ent.brightness is None and ent.rgbw_color is None and ent.rgb_color is None
