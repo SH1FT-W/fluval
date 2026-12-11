@@ -21,10 +21,16 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.fluvalble import color, light as light_mod, profiles, protocol
-from custom_components.fluvalble.const import DOMAIN
+from custom_components.fluvalble import color, light as light_mod, presets as preset_store, profiles, protocol
+from custom_components.fluvalble.const import DOMAIN, PRESETS_MAX, PROFILE_NAME_MAX
 from custom_components.fluvalble.diagnostics import async_get_config_entry_diagnostics
-from custom_components.fluvalble.products import AQUASKY_PRODUCT, AQUASKY_XYZ, PRODUCTS, has_facebd_service
+from custom_components.fluvalble.products import (
+    AQUASKY_PRESETS,
+    AQUASKY_PRODUCT,
+    AQUASKY_XYZ,
+    PRODUCTS,
+    has_facebd_service,
+)
 from custom_components.fluvalble.protocol import (
     FACEBD_EFFECT_NAMES,
     FACEBD_EFFECTS,
@@ -37,6 +43,7 @@ from custom_components.fluvalble.protocol import (
     FACEBD_KEY_MODE,
     FACEBD_KEY_NIGHT_LEVELS,
     FACEBD_KEY_POWER,
+    FACEBD_KEY_PRESETS,
     FACEBD_KEY_PRO_COUNT,
     FACEBD_KEY_PRO_LEVELS,
     FACEBD_KEY_PRO_TIMES,
@@ -45,6 +52,8 @@ from custom_components.fluvalble.protocol import (
     FACEBD_KEY_SUNSET,
     FACEBD_KEY_TZ_OFFSET,
     FACEBD_PROTOCOL,
+    SPP_PROTOCOL,
+    AutoProgram,
     EffectWindow,
     FrameAssembler,
     LampState,
@@ -225,6 +234,12 @@ class FakeFacebdLamp:
         self.sleep = 1320  # 22:00
         self.day = bytes((25, 25, 50, 100))
         self.night = bytes((0, 0, 5, 0))
+        self.presets: dict[int, bytes] = {
+            105: bytes((100, 100, 100, 100)),
+            106: bytes((0, 0, 35, 0)),
+            107: bytes((80, 60, 20, 70)),
+            108: bytes((50, 80, 90, 60)),
+        }
         self.pro_count = 4
         self.pro_times = [540, 600, 1200, 1320] + [0] * 8  # real firmware pads key 121 to 12 slots
         self.pro_levels = bytes((0, 0, 0, 0, 20, 40, 60, 100, 10, 0, 30, 0, 0, 0, 0, 0)) + bytes(32)  # 48 bytes
@@ -264,6 +279,7 @@ class FakeFacebdLamp:
             FACEBD_KEY_SLEEP: self.sleep,
             FACEBD_KEY_DAY_LEVELS: self.day,
             FACEBD_KEY_NIGHT_LEVELS: self.night,
+            **self.presets,
             FACEBD_KEY_PRO_COUNT: self.pro_count,
             FACEBD_KEY_PRO_TIMES: self.pro_times,
             FACEBD_KEY_PRO_LEVELS: self.pro_levels,
@@ -290,6 +306,16 @@ class FakeFacebdLamp:
                 self.channels[i] = values[key]
         if FACEBD_KEY_EFFECT in values:
             self.effect = values[FACEBD_KEY_EFFECT]
+        if FACEBD_KEY_SUNRISE in values:
+            self.sunrise = list(values[FACEBD_KEY_SUNRISE])
+        if FACEBD_KEY_SUNSET in values:
+            self.sunset = list(values[FACEBD_KEY_SUNSET])
+        if FACEBD_KEY_SLEEP in values:
+            self.sleep = values[FACEBD_KEY_SLEEP]
+        if FACEBD_KEY_DAY_LEVELS in values:
+            self.day = bytes(values[FACEBD_KEY_DAY_LEVELS])
+        if FACEBD_KEY_NIGHT_LEVELS in values:
+            self.night = bytes(values[FACEBD_KEY_NIGHT_LEVELS])
         if FACEBD_KEY_PRO_COUNT in values:
             self.pro_count = values[FACEBD_KEY_PRO_COUNT]
         if FACEBD_KEY_PRO_TIMES in values:
@@ -903,3 +929,380 @@ async def test_aquasky_native_rgbw_color_mode(
     assert fx_light.attributes["color_mode"] == "onoff"
     ent = light_mod.FluvalLight(aquasky.runtime_data, "light", "light")
     assert ent.brightness is None and ent.rgbw_color is None and ent.rgb_color is None
+
+
+# --- Model-gated colour presets, effect selector, set_auto_program, save_profile ------------------------------
+
+
+def test_presets_store_and_auto_protocol_validation():
+    """Unit tests for presets.py store and WireProtocol.encode_auto / encode_pro edge cases."""
+    good = {"name": " Tank Day ", "levels": [30, 40, 20, 80]}
+    raw = [
+        good,
+        {"name": "Tank Day", "levels": [1, 2, 3, 4]},
+        {"name": "   ", "levels": [1, 2, 3, 4]},
+        {"name": "x" * (PROFILE_NAME_MAX + 1), "levels": [1, 2, 3, 4]},
+        {"name": "Short", "levels": [1, 2, 3]},
+        {"name": "Bool", "levels": [True, 0, 0, 0]},
+        {"name": "High", "levels": [101, 0, 0, 0]},
+        {"name": "BadType", "levels": "1/2/3/4"},
+        "not-a-dict",
+    ]
+    loaded = preset_store.load({"color_presets": raw}, 4)
+    assert loaded == [preset_store.ColorPreset("Tank Day", (30, 40, 20, 80))]
+    assert preset_store.describe(loaded[0]) == "30/40/20/80"
+    assert len(preset_store.unreadable({"color_presets": raw}, 4)) == len(raw) - 1
+    dumped = preset_store.dump(loaded, {"color_presets": raw}, 4)
+    assert dumped[0] == {"name": "Tank Day", "levels": [30, 40, 20, 80]} and len(dumped) == len(raw)
+    assert preset_store.load({"color_presets": "nope"}, 4) == []
+    assert preset_store.unreadable({}, 4) == []
+
+    st = LampState().merge(
+        {
+            FACEBD_KEY_PRESETS[0]: bytes((10, 20, 30, 40)),
+            FACEBD_KEY_PRESETS[1]: bytes((101, 0, 0, 0)),
+            FACEBD_KEY_PRESETS[2]: bytes((1, 2, 3)),
+        },
+        FACEBD_PROTOCOL,
+    )
+    assert st.presets == {1: (10, 20, 30, 40)}
+
+    auto_facebd = AutoProgram(420, 45, 1140, 30, 1320, (30, 35, 20, 75), (0, 0, 5, 0))
+    assert FACEBD_PROTOCOL.decode_auto(FACEBD_PROTOCOL.encode_auto(auto_facebd)) == auto_facebd
+    auto_no_sleep = AutoProgram(420, 45, 1140, 30, None, (30, 35, 20, 75), (0, 0, 5, 0))
+    assert FACEBD_PROTOCOL.decode_auto(FACEBD_PROTOCOL.encode_auto(auto_no_sleep)) == auto_no_sleep
+
+    auto_spp = AutoProgram(420, 45, 1140, 30, 1320, (20, 50, 80, 40, 30), (0, 0, 5, 0, 0))
+    assert SPP_PROTOCOL.decode_auto(SPP_PROTOCOL.encode_auto(auto_spp)) == auto_spp
+    auto_spp_nosleep = AutoProgram(420, 45, 1140, 30, None, (20, 50, 80, 40, 30), (0, 0, 5, 0, 0))
+    assert SPP_PROTOCOL.decode_auto(SPP_PROTOCOL.encode_auto(auto_spp_nosleep)) == auto_spp_nosleep
+
+    for bad_auto in (
+        AutoProgram(1440, 30, 1080, 30, None, (0, 0, 0, 0), (0, 0, 0, 0)),
+        AutoProgram(420, 241, 1080, 30, None, (0, 0, 0, 0), (0, 0, 0, 0)),
+        AutoProgram(420, 30, 1080, 30, 1440, (0, 0, 0, 0), (0, 0, 0, 0)),
+        AutoProgram(420, 30, 1080, 30, None, (0, 0, 0), (0, 0, 0, 0)),
+    ):
+        with pytest.raises(ProtocolError):
+            FACEBD_PROTOCOL.encode_auto(bad_auto)
+    with pytest.raises(ProtocolError):
+        FACEBD_PROTOCOL.encode_pro([])
+
+
+async def test_aquasky_presets_builtin_onboard_and_custom(
+    hass: HomeAssistant, aquasky: MockConfigEntry, facebd_lamp: FakeFacebdLamp
+):
+    """Test built-in RGBW presets, onboard Lamp P1-P4, fluvalble.save_preset, and Options preset management."""
+    preset_entity = "select.aquasky_preset"
+    state = hass.states.get(preset_entity)
+    assert state is not None
+    options = state.attributes["options"]
+    for name in AQUASKY_PRESETS:
+        assert name in options
+    for slot in range(1, 5):
+        assert f"Lamp P{slot}" in options
+    assert state.state == STATE_UNKNOWN
+
+    diag = await async_get_config_entry_diagnostics(hass, aquasky)
+    assert diag["state"]["presets"] == {
+        "P1": [100, 100, 100, 100],
+        "P2": [0, 0, 35, 0],
+        "P3": [80, 60, 20, 70],
+        "P4": [50, 80, 90, 60],
+    }
+
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": preset_entity, "option": "Balanced Community"}, blocking=True
+    )
+    assert facebd_lamp.channels == list(AQUASKY_PRESETS["Balanced Community"])
+    assert hass.states.get(preset_entity).state == "Balanced Community"
+
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": preset_entity, "option": "Lamp P2"}, blocking=True
+    )
+    assert facebd_lamp.channels == [0, 0, 35, 0]
+    assert hass.states.get(preset_entity).state == "Lamp P2"
+
+    with pytest.raises(HomeAssistantError, match="no colour preset"):
+        await aquasky.runtime_data.async_apply_preset("No Such Preset")
+
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": "select.aquasky_effect", "option": "thunderstorm"}, blocking=True
+    )
+    assert hass.states.get(preset_entity).state == STATE_UNKNOWN
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": "select.aquasky_effect", "option": "off"}, blocking=True
+    )
+    assert hass.states.get(preset_entity).state == "Lamp P2"
+
+    await hass.services.async_call(
+        DOMAIN,
+        "set_channels",
+        {"entity_id": "light.aquasky_light", "red": 45, "green": 30, "blue": 15, "white": 70},
+        blocking=True,
+    )
+    connects, coordinator = facebd_lamp.connects, aquasky.runtime_data
+    await hass.services.async_call(
+        DOMAIN, "save_preset", {"entity_id": "light.aquasky_light", "name": "  Feeding Glow  "}, blocking=True
+    )
+    await hass.async_block_till_done()
+    assert aquasky.runtime_data is coordinator and facebd_lamp.connects == connects
+    assert hass.states.get(preset_entity).state == "Feeding Glow"
+
+    for bad_name in ("   ", "x" * (PROFILE_NAME_MAX + 1), "Balanced Community", "Lamp P1", "Feeding Glow"):
+        with pytest.raises(HomeAssistantError):
+            await hass.services.async_call(
+                DOMAIN, "save_preset", {"entity_id": "light.aquasky_light", "name": bad_name}, blocking=True
+            )
+
+    # Options flow: rename & delete custom preset + error cases
+    result = await hass.config_entries.options.async_init(aquasky.entry_id)
+    assert result["type"] is FlowResultType.MENU and result["menu_options"] == ["settings", "presets_menu"]
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "presets_menu"})
+    assert result["type"] is FlowResultType.MENU and result["menu_options"] == ["save_preset", "presets"]
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "presets"})
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"color_presets": "Feeding Glow"})
+    flow = result["flow_id"]
+    assert (await hass.config_entries.options.async_configure(flow, {"name": "   ", "delete": False}))["errors"] == {
+        "name": "name_empty"
+    }
+    assert (
+        await hass.config_entries.options.async_configure(flow, {"name": "x" * (PROFILE_NAME_MAX + 1), "delete": False})
+    )["errors"] == {"name": "name_too_long"}
+    assert (await hass.config_entries.options.async_configure(flow, {"name": "Lamp P1", "delete": False}))[
+        "errors"
+    ] == {"name": "name_taken"}
+    result = await hass.config_entries.options.async_configure(flow, {"name": "Evening Warm", "delete": False})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert hass.states.get(preset_entity).state == "Evening Warm"
+
+    # Settings step preserves color_presets
+    result = await hass.config_entries.options.async_init(aquasky.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "settings"})
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"keep_connected": True})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert "Evening Warm" in hass.states.get(preset_entity).attributes["options"]
+
+    # Delete via Options flow
+    result = await hass.config_entries.options.async_init(aquasky.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "presets_menu"})
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "presets"})
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"color_presets": "Evening Warm"})
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"name": "Evening Warm", "delete": True}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert "Evening Warm" not in hass.states.get(preset_entity).attributes["options"]
+
+    # When empty, presets_menu jumps directly to save_preset form
+    result = await hass.config_entries.options.async_init(aquasky.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "presets_menu"})
+    assert result["type"] is FlowResultType.FORM and result["step_id"] == "save_preset"
+    flow = result["flow_id"]
+    assert (await hass.config_entries.options.async_configure(flow, {"name": "  "}))["errors"] == {"name": "name_empty"}
+    assert (await hass.config_entries.options.async_configure(flow, {"name": "x" * (PROFILE_NAME_MAX + 1)}))[
+        "errors"
+    ] == {"name": "name_too_long"}
+    assert (await hass.config_entries.options.async_configure(flow, {"name": "Balanced Community"}))["errors"] == {
+        "name": "name_taken"
+    }
+    result = await hass.config_entries.options.async_configure(flow, {"name": "Tank Night"})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert "Tank Night" in hass.states.get(preset_entity).attributes["options"]
+
+    # preset_gone aborts
+    result = await hass.config_entries.options.async_init(aquasky.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "presets_menu"})
+    hass.config_entries.async_update_entry(aquasky, options={"keep_connected": True})
+    res_gone = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "presets"})
+    assert res_gone["type"] is FlowResultType.ABORT and res_gone["reason"] == "preset_gone"
+
+    hass.config_entries.async_update_entry(
+        aquasky, options={"keep_connected": True, "color_presets": [{"name": "Temp", "levels": [1, 2, 3, 4]}]}
+    )
+    result = await hass.config_entries.options.async_init(aquasky.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "presets_menu"})
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "presets"})
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"color_presets": "Temp"})
+    hass.config_entries.async_update_entry(aquasky, options={"keep_connected": True})
+    res_gone2 = await hass.config_entries.options.async_configure(result["flow_id"], {"name": "Temp2", "delete": False})
+    assert res_gone2["type"] is FlowResultType.ABORT and res_gone2["reason"] == "preset_gone"
+
+    # Max presets limit & reserved-name guard & incomplete lamp state
+    full_presets = [{"name": f"Custom {n}", "levels": [n, 0, 0, 0]} for n in range(1, PRESETS_MAX + 1)]
+    hass.config_entries.async_update_entry(aquasky, options={"keep_connected": True, "color_presets": full_presets})
+    with pytest.raises(HomeAssistantError, match=f"At most {PRESETS_MAX}"):
+        await hass.services.async_call(
+            DOMAIN, "save_preset", {"entity_id": "light.aquasky_light", "name": "Overflow"}, blocking=True
+        )
+    result = await hass.config_entries.options.async_init(aquasky.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "presets_menu"})
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "save_preset"})
+    assert (await hass.config_entries.options.async_configure(result["flow_id"], {"name": "Overflow"}))["errors"] == {
+        "base": "too_many_presets"
+    }
+
+    hass.config_entries.async_update_entry(
+        aquasky, options={"keep_connected": True, "color_presets": [{"name": "Lamp P1", "levels": [1, 1, 1, 1]}]}
+    )
+    assert aquasky.runtime_data.all_presets()["Lamp P1"] == (100, 100, 100, 100)
+
+    aquasky.runtime_data.state = LampState()
+    with pytest.raises(HomeAssistantError, match="current state"):
+        await aquasky.runtime_data.async_save_color_preset("NoState")
+    result = await hass.config_entries.options.async_init(aquasky.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "presets_menu"})
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "save_preset"})
+    assert (await hass.config_entries.options.async_configure(result["flow_id"], {"name": "NoState"}))["errors"] == {
+        "base": "no_lamp_state"
+    }
+
+
+async def test_aquasky_unreadable_presets_logged_on_start(hass: HomeAssistant, facebd_lamp: FakeFacebdLamp):
+    entry = aquasky_entry(color_presets=[{"name": "Good", "levels": [1, 2, 3, 4]}, {"name": "Bad", "levels": [999]}])
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert [p.name for p in entry.runtime_data.color_presets] == ["Good"]
+    assert any("1 ungültige Farb-Presets" in line for line in entry.runtime_data.stats.log)
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_aquasky_effect_select_auto_and_save_profile_service(
+    hass: HomeAssistant, aquasky: MockConfigEntry, facebd_lamp: FakeFacebdLamp
+):
+    """Test top-level effect select, fluvalble.set_auto_program (FACEBD), and fluvalble.save_profile service."""
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": "select.aquasky_effect", "option": "thunderstorm"}, blocking=True
+    )
+    assert facebd_lamp.effect == 1 and hass.states.get("light.aquasky_light").attributes["effect"] == "thunderstorm"
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": "select.aquasky_effect", "option": "off"}, blocking=True
+    )
+    assert facebd_lamp.effect == 0
+
+    await hass.services.async_call(
+        DOMAIN,
+        "set_auto_program",
+        {
+            "entity_id": "light.aquasky_light",
+            "sunrise": "07:30",
+            "sunrise_ramp_min": 45,
+            "sunset": "19:30",
+            "sunset_ramp_min": 30,
+            "sleep": "22:30",
+            "day": {"red": 35, "green": 35, "blue": 20, "white": 80},
+            "night": {"blue": 5},
+            "activate": True,
+        },
+        blocking=True,
+    )
+    assert facebd_lamp.mode == 1 and facebd_lamp.sunrise == [450, 495] and facebd_lamp.sunset == [1140, 1170]
+    assert facebd_lamp.sleep == 1350 and facebd_lamp.day == bytes((35, 35, 20, 80))
+
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": "select.aquasky_mode", "option": "manual"}, blocking=True
+    )
+    await hass.services.async_call(
+        DOMAIN,
+        "set_auto_program",
+        {
+            "entity_id": "light.aquasky_light",
+            "sunrise": "08:00",
+            "sunset": "20:00",
+            "day": {"white": 60},
+            "activate": False,
+        },
+        blocking=True,
+    )
+    assert facebd_lamp.mode == 0 and facebd_lamp.sleep == 0xFFFF
+
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN,
+            "set_auto_program",
+            {"entity_id": "light.aquasky_light", "sunrise": "08:00", "sunset": "20:00", "day": {"pink": 50}},
+            blocking=True,
+        )
+    with pytest.raises(HomeAssistantError):
+        await aquasky.runtime_data.async_set_auto_program(
+            AutoProgram(480, 999, 1200, 30, None, (0, 0, 0, 0), (0, 0, 0, 0)), activate=False
+        )
+
+    # fluvalble.save_profile with custom name + validation errors
+    await hass.services.async_call(
+        DOMAIN, "save_profile", {"entity_id": "light.aquasky_light", "name": "Planted"}, blocking=True
+    )
+    assert [p.name for p in aquasky.runtime_data.profiles] == ["Planted"]
+    facebd_lamp.pro_count = 2
+    facebd_lamp.pro_times = [480, 720] + [0] * 10
+    facebd_lamp.pro_levels = bytes((0, 0, 0, 0, 10, 20, 30, 40)) + bytes(40)
+    with pytest.raises(HomeAssistantError, match="already named Planted"):
+        await hass.services.async_call(
+            DOMAIN, "save_profile", {"entity_id": "light.aquasky_light", "name": "Planted"}, blocking=True
+        )
+    with pytest.raises(HomeAssistantError, match="enter a profile name"):
+        await hass.services.async_call(
+            DOMAIN, "save_profile", {"entity_id": "light.aquasky_light", "name": "   "}, blocking=True
+        )
+    with pytest.raises(HomeAssistantError, match=f"at most {PROFILE_NAME_MAX}"):
+        await hass.services.async_call(
+            DOMAIN,
+            "save_profile",
+            {"entity_id": "light.aquasky_light", "name": "x" * (PROFILE_NAME_MAX + 1)},
+            blocking=True,
+        )
+
+
+async def test_reef_keeps_existing_entities_and_gates_presets(hass: HomeAssistant, setup, lamp):
+    """Reef Nano 4.0 keeps upstream entities/options intact, gates presets off, and supports effect select + Auto."""
+    # Presets are strictly gated off on Reef Nano 4.0
+    assert hass.states.get("select.reefnano4_0_000001_preset") is None
+    with pytest.raises(HomeAssistantError, match="does not support colour presets"):
+        await hass.services.async_call(
+            DOMAIN, "save_preset", {"entity_id": "light.reefnano4_0_000001_light", "name": "Reef"}, blocking=True
+        )
+
+    # All existing upstream Reef entities remain present
+    assert hass.states.get("button.reefnano4_0_000001_save_profile") is not None
+    assert hass.states.get("select.reefnano4_0_000001_profile") is not None
+    assert hass.states.get("select.reefnano4_0_000001_weather_effects") is not None
+    assert hass.states.get("number.reefnano4_0_000001_weather_effect_minutes") is not None
+
+    # Top-level effect select works on Reef Nano 4.0
+    await hass.services.async_call(
+        "select",
+        "select_option",
+        {"entity_id": "select.reefnano4_0_000001_effect", "option": "lightning"},
+        blocking=True,
+    )
+    assert lamp.effect == 1
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": "select.reefnano4_0_000001_effect", "option": "off"}, blocking=True
+    )
+    assert lamp.effect == 0
+
+    # fluvalble.set_auto_program writes SPP keys 8-12
+    await hass.services.async_call(
+        DOMAIN,
+        "set_auto_program",
+        {
+            "entity_id": "light.reefnano4_0_000001_light",
+            "sunrise": "08:00",
+            "sunrise_ramp_min": 30,
+            "sunset": "18:00",
+            "sunset_ramp_min": 45,
+            "sleep": "21:30",
+            "day": {"pink": 20, "cyan": 60, "blue": 90, "purple": 50, "cold_white": 30},
+            "night": {"blue": 5},
+            "activate": True,
+        },
+        blocking=True,
+    )
+    assert lamp.mode == 1
+    assert lamp.sunrise == bytes((8, 0, 30)) and lamp.sunset == bytes((18, 0, 45)) and lamp.sleep == bytes((21, 30))
+    assert lamp.day == bytes((20, 60, 90, 50, 30)) and lamp.night == bytes((0, 0, 5, 0, 0))
