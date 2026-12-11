@@ -78,10 +78,17 @@
           "effect": {
             "state": {
               "off": "Aus",
-              "crescent_moon": "Mondsichel",
-              "partly_cloudy": "Teilweise bewölkt",
+              "thunderstorm": "Gewitter",
               "lightning": "Blitze",
-              "sun_and_lightning": "Sonne und Blitze"
+              "sun_and_lightning": "Sonne und Blitze",
+              "colour_cycle": "Farbwechsel",
+              "mostly_sunny": "Meist sonnig",
+              "partly_sunny": "Teilweise sonnig",
+              "partly_cloudy": "Teilweise bewölkt",
+              "mostly_cloudy": "Meist bewölkt",
+              "full_moon": "Vollmond",
+              "half_moon": "Halbmond",
+              "crescent_moon": "Mondsichel"
             }
           }
         }
@@ -108,6 +115,15 @@
       },
       "warm_white": {
         "name": "Warmweiß"
+      },
+      "red": {
+        "name": "Rot"
+      },
+      "green": {
+        "name": "Grün"
+      },
+      "white": {
+        "name": "Weiß"
       },
       "weather_effect_minutes": {
         "name": "Wetter-Effekt Dauer"
@@ -217,6 +233,18 @@
           "name": "Warmweiß",
           "description": "Kanal Warmweiß (Plant-Modelle)"
         },
+        "red": {
+          "name": "Rot",
+          "description": "Kanal Rot (AquaSky 3.0)"
+        },
+        "green": {
+          "name": "Grün",
+          "description": "Kanal Grün (AquaSky 3.0)"
+        },
+        "white": {
+          "name": "Weiß",
+          "description": "Kanal Weiß (AquaSky 3.0)"
+        },
         "transition": {
           "name": "Übergang",
           "description": "So viele Sekunden weich überblenden."
@@ -239,11 +267,11 @@
     },
     "set_pro_program": {
       "name": "Profi-Programm setzen",
-      "description": "Schreibt einen Tagesablauf (bis zu 12 Stützpunkte mit Uhrzeit und den 5 Kanälen) als Profi-Programm in die Lampe – sie blendet dazwischen selbst über und läuft auch ohne Home Assistant.",
+      "description": "Schreibt einen Tagesablauf (bis zu 12 Stützpunkte mit Uhrzeit und den Kanälen des Modells) als Profi-Programm in die Lampe – sie blendet dazwischen selbst über und läuft auch ohne Home Assistant.",
       "fields": {
         "points": {
           "name": "Stützpunkte",
-          "description": "Liste mit time (HH:MM) und den Kanälen des Modells (0–100): Reef pink, cyan, blue, purple, cold_white; Plant pink, blue, cold_white, pure_white, warm_white. Fehlende Kanäle sind 0."
+          "description": "Liste mit time (HH:MM) und den Kanälen des Modells (0–100): Reef pink, cyan, blue, purple, cold_white; Plant pink, blue, cold_white, pure_white, warm_white; AquaSky 3.0 red, green, blue, white. Fehlende Kanäle sind 0."
         },
         "activate": {
           "name": "Profi-Modus einschalten",
@@ -279,6 +307,9 @@
     },
     "unknown_channel": {
       "message": "Diese Lampe hat keinen Kanal {channels}. Kanäle: {valid}."
+    },
+    "unknown_effect": {
+      "message": "Diese Lampe unterstützt den Effekt {effect} nicht. Unterstützte Effekte: {valid}."
     },
     "unknown_profile": {
       "message": "Es gibt kein gespeichertes Profil namens {name}."

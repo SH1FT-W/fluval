@@ -49,6 +49,8 @@ OPERATION_TIMEOUT = 30.0  # der Befehl selbst, wenn verbunden (Schreiben + Best�
 DISCONNECT_TIMEOUT = 5.0
 COMMAND_GAP = 0.2
 CHUNK_GAP = 0.005
+FACEBD_POST_WRITE_DELAY = 0.25  # brief wait for a facebd02 notification before polling GATT after a write
+FACEBD_POLL_STEP = 0.3  # interval between facebd02 re-reads while waiting for written values to apply
 CONNECT_ATTEMPTS = 3
 # Lief eine Verbindung nicht über den bevorzugten Proxy: so lange warten, bis er wieder zuerst versucht wird.
 PREFERRED_RETRY = timedelta(minutes=30)
@@ -87,19 +89,24 @@ class FluvalLink:
         name: str,
         on_status: Callable[[dict[Any, Any]], None],
         on_change: Callable[[], None],
+        proto: protocol.WireProtocol = protocol.SPP_PROTOCOL,
     ) -> None:
         self.hass = hass
         self.address = address
         self.name = name
         self._on_status = on_status
         self._on_change = on_change
+        self._proto = proto
         self._lock = asyncio.Lock()
         self._client: BleakClient | None = None
         self._write_char: BleakGATTCharacteristic | None = None
+        self._read_chars: list[BleakGATTCharacteristic] = []
         self._response = False
-        self._assembler = protocol.FrameAssembler()
+        self._assembler = protocol.FrameAssembler(framed=proto.framed)
         self._full = asyncio.Event()
         self._last_full: dict[Any, Any] | None = None
+        self._accumulated: dict[Any, Any] = {}
+        self._expected_values: dict[int, Any] | None = None
         self._last_write = 0.0
         self._stopped = False
         self.connected_since: Any = None
@@ -147,13 +154,28 @@ class FluvalLink:
         """Befehl schicken und danach den kompletten Zustand als Bestätigung holen."""
 
         async def go() -> dict[Any, Any]:
-            await self._write(protocol.command(values))
-            self.stats["commands"] += 1
+            if self._proto.framed:
+                await self._write(self._proto.encode_command(values))
+                self.stats["commands"] += 1
+                try:
+                    return await self._status()
+                except NoAnswer:
+                    # Nach Programmen oder einem Moduswechsel antwortet die Lampe manchmal erst nach ein paar Sekunden.
+                    return await self._status(patient=True)
+            expected = {k: v for k, v in values.items() if k != self._proto.key_find}
+            self._full.clear()
+            self._last_full = None
+            self._accumulated = {}
+            self._expected_values = expected or None
             try:
-                return await self._status()
-            except NoAnswer:
-                # Nach Programmen oder einem Moduswechsel antwortet die Lampe manchmal erst nach ein paar Sekunden.
-                return await self._status(patient=True)
+                await self._write(self._proto.encode_command(values))
+                self.stats["commands"] += 1
+                try:
+                    return await self._facebd_status(reset=False, wait_first=True)
+                except NoAnswer:
+                    return await self._facebd_status(reset=False, patient=True)
+            finally:
+                self._expected_values = None
 
         return await self._run(go)
 
@@ -248,16 +270,35 @@ class FluvalLink:
             self._skip_preferred()
         try:
             self.services = sorted(str(s.uuid) for s in client.services)
-            char = client.services.get_characteristic(protocol.WRITE_UUID)
-            if char is None or client.services.get_characteristic(protocol.NOTIFY_UUID) is None:
-                raise ConnectFailed(f"Lampe hat den Fluval-Dienst FFF0 nicht (Dienste: {', '.join(self.services)})")
-            self._write_char = char
-            self._response = "write-without-response" not in char.properties
             self.mtu = getattr(client, "mtu_size", None)
-            async with asyncio.timeout(WRITE_TIMEOUT):
-                await client.start_notify(protocol.NOTIFY_UUID, self._on_notify)
+            if self._proto.framed:
+                char = _get_characteristic(client, protocol.WRITE_UUID)
+                notify = _get_characteristic(client, protocol.NOTIFY_UUID)
+                if char is None or notify is None:
+                    raise ConnectFailed(f"Lampe hat den Fluval-Dienst FFF0 nicht (Dienste: {', '.join(self.services)})")
+                self._write_char = char
+                self._read_chars = []
+                self._response = "write-without-response" not in char.properties
+                async with asyncio.timeout(WRITE_TIMEOUT):
+                    await client.start_notify(notify.uuid, self._on_notify)
+            else:
+                write_chars = _find_characteristics(client, protocol.FACEBD_WRITE_UUIDS, require_write=True)
+                notify_chars = _find_characteristics(client, protocol.FACEBD_NOTIFY_UUIDS, require_notify=True)
+                read_chars = _find_characteristics(client, protocol.FACEBD_READ_UUIDS, require_read=True)
+                if not write_chars or (not notify_chars and not read_chars):
+                    raise ConnectFailed(
+                        f"Lampe hat den Fluval-Dienst FACEBD nicht (Dienste: {', '.join(self.services)})"
+                    )
+                self._write_char = write_chars[0]
+                self._read_chars = read_chars
+                self._response = "write-without-response" not in self._write_char.properties
+                for notify_char in notify_chars:
+                    with contextlib.suppress(BleakError):
+                        async with asyncio.timeout(WRITE_TIMEOUT):
+                            await client.start_notify(notify_char.uuid, self._on_notify)
             # Wie die App: direkt nach dem Verbinden die Uhr stellen.
-            await self._write(protocol.clock_packet(dt_util.now()))
+            for packet in self._proto.clock_packets(dt_util.now()):
+                await self._write(packet)
         except BaseException:
             await self._drop()
             raise
@@ -285,6 +326,8 @@ class FluvalLink:
         self._last_write = time.monotonic()
 
     async def _status(self, *, patient: bool = False) -> dict[Any, Any]:
+        if not self._proto.framed:
+            return await self._facebd_status(reset=True, patient=patient)
         self._full.clear()
         self._last_full = None
         await self._write(protocol.READ_PARAMS)
@@ -294,6 +337,56 @@ class FluvalLink:
         except TimeoutError as err:
             raise NoAnswer("Lampe meldet ihren Zustand nicht") from err
         return self._last_full or {}
+
+    async def _facebd_status(self, *, reset: bool, patient: bool = False, wait_first: bool = False) -> dict[Any, Any]:
+        client = self._client
+        if client is None or not client.is_connected:
+            raise ConnectFailed("nicht verbunden")
+        if reset:
+            self._full.clear()
+            self._last_full = None
+            self._accumulated = {}
+            self._expected_values = None
+        timeout = CONFIRM_RETRY_TIMEOUT if patient else STATUS_TIMEOUT
+        deadline = time.monotonic() + timeout
+        if wait_first and not self._full.is_set() and FACEBD_POST_WRITE_DELAY > 0:
+            with contextlib.suppress(TimeoutError):
+                async with asyncio.timeout(min(FACEBD_POST_WRITE_DELAY, timeout)):
+                    await self._full.wait()
+        while not self._full.is_set():
+            for char in self._read_chars:
+                try:
+                    async with asyncio.timeout(WRITE_TIMEOUT):
+                        raw = await client.read_gatt_char(char)
+                except BleakError as err:
+                    _LOGGER.debug("%s: Lesen von %s gescheitert: %s", self.name, char.uuid, err)
+                    continue
+                frame = protocol.FrameAssembler(framed=False).feed(bytes(raw))
+                if frame is not None:
+                    self._ingest(frame)
+                if self._full.is_set():
+                    break
+            if self._full.is_set():
+                break
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                if self._expected_values is not None and self._accumulated:
+                    # Lamp answered with a different value (refused or still stale): let coordinator retry/report.
+                    return dict(self._accumulated)
+                raise NoAnswer("Lampe meldet ihren Zustand nicht")
+            step = min(remaining, FACEBD_POLL_STEP) if self._read_chars else remaining
+            with contextlib.suppress(TimeoutError):
+                async with asyncio.timeout(max(step, 0.001)):
+                    await self._full.wait()
+        return self._last_full or dict(self._accumulated)
+
+    def _facebd_ready(self) -> bool:
+        if self._expected_values is not None:
+            return all(
+                k in self._accumulated and _facebd_value_matches(k, self._accumulated[k], v)
+                for k, v in self._expected_values.items()
+            )
+        return self._proto.is_full_status(self._accumulated)
 
     def _skip_preferred(self) -> None:
         self.preferred_retry_at = dt_util.utcnow() + PREFERRED_RETRY
@@ -305,10 +398,19 @@ class FluvalLink:
         frame = self._assembler.feed(bytes(data))
         if frame is None:
             return
+        self._ingest(frame)
+
+    def _ingest(self, frame: dict[Any, Any]) -> None:
         _LOGGER.debug("%s → %s", self.name, frame)
-        if protocol.is_full_status(frame):
-            self._last_full = frame
-            self._full.set()
+        if self._proto.framed:
+            if self._proto.is_full_status(frame):
+                self._last_full = frame
+                self._full.set()
+        else:
+            self._accumulated.update(frame)
+            if self._facebd_ready():
+                self._last_full = dict(self._accumulated)
+                self._full.set()
         try:
             self._on_status(frame)
         except Exception:
@@ -327,6 +429,7 @@ class FluvalLink:
             self.stats["disconnects"] += 1
         self._client = None
         self._write_char = None
+        self._read_chars = []
         self.source_id = None
         self.connected_since = None
         self._assembler.reset()
@@ -401,3 +504,52 @@ def _client_class(address: str, preferred: str | None) -> type[BleakClient]:
             return super()._async_get_best_available_backend_and_device(manager)
 
     return PreferredProxyClient
+
+
+def _facebd_value_matches(key: int, actual: Any, target: Any) -> bool:
+    """Compare FACEBD wire values strictly, allowing 12-slot firmware padding on Pro keys 121/122."""
+    if key in (protocol.FACEBD_KEY_PRO_TIMES, protocol.FACEBD_KEY_PRO_LEVELS) and isinstance(actual, type(target)):
+        actual = actual[: len(target)]
+    return type(actual) is type(target) and actual == target
+
+
+def _get_characteristic(client: BleakClient, uuid: str) -> BleakGATTCharacteristic | None:
+    """Resolve a GATT characteristic by UUID with case-insensitive fallback (for ESPHome/esp-idf proxies)."""
+    target = uuid.lower()
+    for candidate in (uuid, target):
+        with contextlib.suppress(BleakError):
+            if (char := client.services.get_characteristic(candidate)) is not None:
+                return char
+    for service in client.services:
+        for char in getattr(service, "characteristics", ()):
+            if str(char.uuid).lower() == target:
+                return char  # type: ignore[no-any-return]
+    return None
+
+
+def _find_characteristics(
+    client: BleakClient,
+    uuids: tuple[str, ...],
+    *,
+    require_write: bool = False,
+    require_notify: bool = False,
+    require_read: bool = False,
+) -> list[BleakGATTCharacteristic]:
+    found: list[BleakGATTCharacteristic] = []
+    seen: set[str] = set()
+    for uuid in uuids:
+        char = _get_characteristic(client, uuid)
+        if char is None:
+            continue
+        props = set(char.properties)
+        if require_write and not (props & {"write", "write-without-response"}):
+            continue
+        if require_notify and not (props & {"notify", "indicate"}):
+            continue
+        if require_read and props and "read" not in props:
+            continue
+        key = str(char.uuid).lower()
+        if key not in seen:
+            seen.add(key)
+            found.append(char)
+    return found
