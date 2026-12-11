@@ -26,6 +26,7 @@
         "title": "Optionen",
         "menu_options": {
           "settings": "Einstellungen",
+          "presets_menu": "Farb-Presets",
           "profiles": "Profil umbenennen oder löschen"
         }
       },
@@ -40,6 +41,35 @@
           "keep_connected": "An: Home Assistant bleibt verbunden (schnell, hält den Zustand). Aus: verbindet nur kurz, damit zwischendurch die Fluval-App geht.",
           "weather_entity": "Bei Gewitter (und auf Wunsch bei Wolken) spielt die Lampe kurz den passenden Effekt und kehrt dann zur Mischung zurück – höchstens einmal pro Stunde, nur wenn das Licht an ist.",
           "preferred_proxy": "Der erste Verbindungsversuch läuft über diesen Bluetooth-Proxy (in Klammern das Signal, falls er die Lampe gerade sieht). Sieht er sie nicht, hat er keinen freien Platz oder scheitert er, wird automatisch ein anderer genommen; der bevorzugte wird nach 30 Minuten wieder versucht."
+        }
+      },
+      "presets_menu": {
+        "title": "Farb-Presets",
+        "menu_options": {
+          "save_preset": "Aktuelle Farben als Preset speichern",
+          "presets": "Eigenes Preset umbenennen oder löschen"
+        }
+      },
+      "save_preset": {
+        "title": "Farb-Preset speichern",
+        "description": "Speichert die aktuelle Kanalmischung der Lampe ({levels} %) als auswählbares Preset in Home Assistant.",
+        "data": {
+          "name": "Preset-Name"
+        }
+      },
+      "presets": {
+        "title": "Eigene Farb-Presets",
+        "description": "Eingebaute RGBW-Presets und Lampen-Presets (P1–P4) bleiben fest; eigenes Preset zum Umbenennen oder Löschen wählen.",
+        "data": {
+          "color_presets": "Preset"
+        }
+      },
+      "preset": {
+        "title": "Preset {name}",
+        "description": "Kanäle (%): {levels}",
+        "data": {
+          "name": "Name",
+          "delete": "Preset löschen"
         }
       },
       "profiles": {
@@ -60,11 +90,14 @@
     },
     "error": {
       "name_empty": "Bitte einen Namen eingeben.",
-      "name_taken": "Ein anderes Profil heißt schon so.",
-      "name_too_long": "Der Name darf höchstens 100 Zeichen haben."
+      "name_taken": "Dieser Name ist schon vergeben.",
+      "name_too_long": "Der Name darf höchstens 100 Zeichen haben.",
+      "too_many_presets": "Höchstens 20 eigene Farb-Presets lassen sich speichern. Erst eines löschen.",
+      "no_lamp_state": "Die Lampe hat noch keinen aktuellen Zustand gemeldet."
     },
     "abort": {
-      "profile_gone": "Das Profil gibt es nicht mehr. Bitte die Optionen neu öffnen."
+      "profile_gone": "Das Profil gibt es nicht mehr. Bitte die Optionen neu öffnen.",
+      "preset_gone": "Das Farb-Preset gibt es nicht mehr. Bitte die Optionen neu öffnen."
     }
   },
   "entity": {
@@ -78,10 +111,17 @@
           "effect": {
             "state": {
               "off": "Aus",
-              "crescent_moon": "Mondsichel",
-              "partly_cloudy": "Teilweise bewölkt",
+              "thunderstorm": "Gewitter",
               "lightning": "Blitze",
-              "sun_and_lightning": "Sonne und Blitze"
+              "sun_and_lightning": "Sonne und Blitze",
+              "colour_cycle": "Farbwechsel",
+              "mostly_sunny": "Meist sonnig",
+              "partly_sunny": "Teilweise sonnig",
+              "partly_cloudy": "Teilweise bewölkt",
+              "mostly_cloudy": "Meist bewölkt",
+              "full_moon": "Vollmond",
+              "half_moon": "Halbmond",
+              "crescent_moon": "Mondsichel"
             }
           }
         }
@@ -109,6 +149,15 @@
       "warm_white": {
         "name": "Warmweiß"
       },
+      "red": {
+        "name": "Rot"
+      },
+      "green": {
+        "name": "Grün"
+      },
+      "white": {
+        "name": "Weiß"
+      },
       "weather_effect_minutes": {
         "name": "Wetter-Effekt Dauer"
       }
@@ -121,6 +170,26 @@
           "automatic": "Automatik",
           "professional": "Profi"
         }
+      },
+      "effect": {
+        "name": "Effekt",
+        "state": {
+          "off": "Aus",
+          "thunderstorm": "Gewitter",
+          "lightning": "Blitze",
+          "sun_and_lightning": "Sonne und Blitze",
+          "colour_cycle": "Farbwechsel",
+          "mostly_sunny": "Meist sonnig",
+          "partly_sunny": "Teilweise sonnig",
+          "partly_cloudy": "Teilweise bewölkt",
+          "mostly_cloudy": "Meist bewölkt",
+          "full_moon": "Vollmond",
+          "half_moon": "Halbmond",
+          "crescent_moon": "Mondsichel"
+        }
+      },
+      "preset": {
+        "name": "Preset"
       },
       "weather_effects": {
         "name": "Effekte nach Wetter",
@@ -217,6 +286,18 @@
           "name": "Warmweiß",
           "description": "Kanal Warmweiß (Plant-Modelle)"
         },
+        "red": {
+          "name": "Rot",
+          "description": "Kanal Rot (AquaSky 3.0)"
+        },
+        "green": {
+          "name": "Grün",
+          "description": "Kanal Grün (AquaSky 3.0)"
+        },
+        "white": {
+          "name": "Weiß",
+          "description": "Kanal Weiß (AquaSky 3.0)"
+        },
         "transition": {
           "name": "Übergang",
           "description": "So viele Sekunden weich überblenden."
@@ -239,15 +320,73 @@
     },
     "set_pro_program": {
       "name": "Profi-Programm setzen",
-      "description": "Schreibt einen Tagesablauf (bis zu 12 Stützpunkte mit Uhrzeit und den 5 Kanälen) als Profi-Programm in die Lampe – sie blendet dazwischen selbst über und läuft auch ohne Home Assistant.",
+      "description": "Schreibt einen Tagesablauf (bis zu 12 Stützpunkte mit Uhrzeit und den Kanälen des Modells) als Profi-Programm in die Lampe – sie blendet dazwischen selbst über und läuft auch ohne Home Assistant.",
       "fields": {
         "points": {
           "name": "Stützpunkte",
-          "description": "Liste mit time (HH:MM) und den Kanälen des Modells (0–100): Reef pink, cyan, blue, purple, cold_white; Plant pink, blue, cold_white, pure_white, warm_white. Fehlende Kanäle sind 0."
+          "description": "Liste mit time (HH:MM) und den Kanälen des Modells (0–100): Reef pink, cyan, blue, purple, cold_white; Plant pink, blue, cold_white, pure_white, warm_white; AquaSky 3.0 red, green, blue, white. Fehlende Kanäle sind 0."
         },
         "activate": {
           "name": "Profi-Modus einschalten",
           "description": "Danach gleich auf „professional“ umschalten."
+        }
+      }
+    },
+    "set_auto_program": {
+      "name": "Automatik-Programm setzen",
+      "description": "Schreibt Sonnenaufgang, Sonnenuntergang, Schlafenszeit sowie Tag-/Nacht-Kanäle in das Automatik-Programm der Lampe.",
+      "fields": {
+        "sunrise": {
+          "name": "Sonnenaufgang",
+          "description": "Startzeit des Sonnenaufgangs (HH:MM)."
+        },
+        "sunrise_ramp_min": {
+          "name": "Sonnenaufgang-Rampe (Minuten)",
+          "description": "Dauer der Überblendung beim Sonnenaufgang in Minuten (0–240)."
+        },
+        "sunset": {
+          "name": "Sonnenuntergang",
+          "description": "Endzeit des Sonnenuntergangs (HH:MM)."
+        },
+        "sunset_ramp_min": {
+          "name": "Sonnenuntergang-Rampe (Minuten)",
+          "description": "Dauer der Überblendung beim Sonnenuntergang in Minuten (0–240)."
+        },
+        "sleep": {
+          "name": "Schlafenszeit",
+          "description": "Uhrzeit, zu der die Lampe nachts ausschaltet (HH:MM). Weglassen deaktiviert die Schlafenszeit."
+        },
+        "day": {
+          "name": "Tag-Kanäle",
+          "description": "Zuordnung der Modell-Kanäle auf 0–100 % für den Tag."
+        },
+        "night": {
+          "name": "Nacht-Kanäle",
+          "description": "Zuordnung der Modell-Kanäle auf 0–100 % für die Nacht."
+        },
+        "activate": {
+          "name": "Automatik-Modus einschalten",
+          "description": "Danach gleich auf „automatic“ umschalten."
+        }
+      }
+    },
+    "save_profile": {
+      "name": "Programm als Profil speichern",
+      "description": "Speichert das aktuelle Profi-Programm der Lampe unter einem gewählten Namen (oder automatisch benannt, wenn leer).",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "Optionaler Name für das gespeicherte Profil (höchstens 100 Zeichen)."
+        }
+      }
+    },
+    "save_preset": {
+      "name": "Farb-Preset speichern",
+      "description": "Speichert die aktuelle Kanalmischung der Lampe als lokales Farb-Preset (nur bei Modellen mit Farb-Presets).",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "Name für das gespeicherte Farb-Preset (höchstens 100 Zeichen)."
         }
       }
     }
@@ -280,6 +419,9 @@
     "unknown_channel": {
       "message": "Diese Lampe hat keinen Kanal {channels}. Kanäle: {valid}."
     },
+    "unknown_effect": {
+      "message": "Diese Lampe unterstützt den Effekt {effect} nicht. Unterstützte Effekte: {valid}."
+    },
     "unknown_profile": {
       "message": "Es gibt kein gespeichertes Profil namens {name}."
     },
@@ -294,6 +436,36 @@
     },
     "pro_unreadable": {
       "message": "Die Lampe hat kein lesbares Profi-Programm gemeldet (fehlt oder unbekanntes Format). Bitte noch einmal versuchen."
+    },
+    "profile_name_empty": {
+      "message": "Bitte einen Profilnamen eingeben."
+    },
+    "profile_name_too_long": {
+      "message": "Der Name darf höchstens {max} Zeichen haben."
+    },
+    "profile_name_taken": {
+      "message": "Ein anderes Profil heißt schon {name}."
+    },
+    "bad_auto": {
+      "message": "Ungültiges Automatik-Programm: {error}"
+    },
+    "presets_not_supported": {
+      "message": "Dieses Lampenmodell unterstützt keine Farb-Presets."
+    },
+    "unknown_preset": {
+      "message": "Es gibt kein Farb-Preset namens {name}."
+    },
+    "preset_name_empty": {
+      "message": "Bitte einen Preset-Namen eingeben."
+    },
+    "preset_name_taken": {
+      "message": "Ein Preset namens {name} existiert bereits."
+    },
+    "too_many_presets": {
+      "message": "Höchstens {max} eigene Farb-Presets lassen sich speichern. Erst in den Optionen eines löschen."
+    },
+    "no_lamp_state": {
+      "message": "Die Lampe hat noch keinen aktuellen Zustand gemeldet."
     }
   },
   "issues": {

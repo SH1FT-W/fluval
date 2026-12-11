@@ -29,15 +29,33 @@ PLANT_AD = "ff0e" + MAC.replace(":", "").lower() + "022100"  # product 0x0221 = 
 
 
 def test_table():
-    # Exactly the five-channel FFF0 lights; old generation, AquaSky 3.0 (FACEBD) and RGBW 564 are not listed.
-    assert sorted(PRODUCTS) == [385, 386, 545, 546, 547, 548, 563]
+    # Current CBOR generation: five-channel FFF0 lights plus AquaSky 3.0 (532, FACEBD); old generation and 564 excluded.
+    assert sorted(PRODUCTS) == [385, 386, 532, 545, 546, 547, 548, 563]
     assert PRODUCTS[547].model == "Fluval Reef Nano 4.0 LED"
     assert PRODUCTS[547].channels == ("pink", "cyan", "blue", "purple", "cold_white")
     assert PRODUCTS[548].channels == ("pink", "blue", "cold_white", "pure_white", "warm_white")
+    assert PRODUCTS[532].model == "Fluval Aquasky 3.0 LED"
+    assert PRODUCTS[532].channels == ("red", "green", "blue", "white")
     for product in PRODUCTS.values():
         assert product.default_on[product.blue] == 20 and sum(product.default_on) == 20
-    assert ALL_CHANNELS == ("pink", "cyan", "blue", "purple", "cold_white", "pure_white", "warm_white")
-    assert product_for(532) is None and product_for(True) is None and product_for("547") is None
+    assert ALL_CHANNELS == (
+        "pink",
+        "cyan",
+        "blue",
+        "purple",
+        "cold_white",
+        "pure_white",
+        "warm_white",
+        "red",
+        "green",
+        "white",
+    )
+    assert (
+        product_for(532) is PRODUCTS[532]
+        and product_for(564) is None
+        and product_for(True) is None
+        and product_for("547") is None
+    )
 
 
 def test_advertisement_product_id():
@@ -65,7 +83,7 @@ async def test_discovery_plant(hass: HomeAssistant, lamp: FakeLamp):
 
 
 async def test_discovery_unsupported_products(hass: HomeAssistant):
-    for product in ("0214", "0234", "0122"):  # AquaSky 3.0, Roma & Shaker 2.0, old Marine & Reef
+    for product in ("0234", "0122", "0141"):  # Roma & Shaker 2.0, old Marine & Reef, old AquaSky 2.0
         ad = {65535: bytes.fromhex("ff0e" + "00" * 6 + product + "00")}
         result = await hass.config_entries.flow.async_init(
             DOMAIN, context={"source": SOURCE_BLUETOOTH}, data=info(name="ReefNano4.0_X", manufacturer=ad)

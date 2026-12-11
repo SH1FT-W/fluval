@@ -22,19 +22,20 @@ The light allows **only one Bluetooth connection**, so the FluvalConnect app and
 <a id="supported-lights"></a>
 ## Supported lights
 
-The current Fluval Bluetooth generation with five channels on the FFF0 service. The model is detected from the product ID in the Bluetooth advertisement.
+The current Fluval CBOR Bluetooth generation: five-channel lights on the FFF0 service and AquaSky 3.0 (RGBW) on the FACEBD service. The model is detected from the product ID in the Bluetooth advertisement.
 
-| Light | Product ID | Channels | Tested on hardware |
-|:--|:--|:--|:--:|
-| Reef Nano 4.0 LED | 547 | Pink, Cyan, Blue, Purple, Cold white | ✓ |
-| Reef 4.0 LED | 546 | Pink, Cyan, Blue, Purple, Cold white | |
-| A-Sky Aqua 1025mm | 385 | Pink, Cyan, Blue, Purple, Cold white | |
-| Plant 4.0 LED | 545 | Pink, Blue, Cold white, Pure white, Warm white | |
-| Plant Nano 4.0 LED | 548 | Pink, Blue, Cold white, Pure white, Warm white | |
-| Plant PRO LED | 386 | Pink, Blue, Cold white, Pure white, Warm white | |
-| Siena 2.0 | 563 | Pink, Blue, Cold white, Pure white, Warm white | |
+| Light | Product ID | Protocol | Channels | Tested on hardware |
+|:--|:--|:--|:--|:--:|
+| Reef Nano 4.0 LED | 547 | FFF0 | Pink, Cyan, Blue, Purple, Cold white | ✓ |
+| Reef 4.0 LED | 546 | FFF0 | Pink, Cyan, Blue, Purple, Cold white | |
+| A-Sky Aqua 1025mm | 385 | FFF0 | Pink, Cyan, Blue, Purple, Cold white | |
+| Plant 4.0 LED | 545 | FFF0 | Pink, Blue, Cold white, Pure white, Warm white | |
+| Plant Nano 4.0 LED | 548 | FFF0 | Pink, Blue, Cold white, Pure white, Warm white | |
+| Plant PRO LED | 386 | FFF0 | Pink, Blue, Cold white, Pure white, Warm white | |
+| Siena 2.0 | 563 | FFF0 | Pink, Blue, Cold white, Pure white, Warm white | |
+| AquaSky 3.0 LED (e.g. 16641) | 532 | FACEBD | Red, Green, Blue, White | |
 
-The untested lights speak the same protocol as the Reef Nano 4.0, are built from the FluvalConnect app data and tested against a simulated lamp. Own one? Please [report](https://github.com/SH1FT-W/fluval/issues) whether it works, with the diagnostics file. Not supported: the older encrypted generation (Plant 3.0, Marine 3.0, AquaSky 2.0, Wing Nano, Vicenza, Venezia, Roma and others), AquaSky 3.0 (532) and Roma & Shaker 2.0 (564); for those, use MrMooreUK/fluvalble instead.
+The untested lights are built from the FluvalConnect app data and tested against simulated lamps. Own one? Please [report](https://github.com/SH1FT-W/fluval/issues) whether it works, with the diagnostics file. Not supported: the older encrypted generation (Plant 3.0, Marine 3.0, AquaSky 2.0, Wing Nano, Vicenza, Venezia, Roma and others) and Roma & Shaker 2.0 (564); for those, use MrMooreUK/fluvalble instead.
 
 **New in 26.11:** save the lamp's professional program as named profiles and switch between them, and weather effects end properly after a restart. Every change is in the [changelog](CHANGELOG.md).
 
@@ -75,12 +76,15 @@ The entry reloads when the options are saved. Once profiles exist, the options f
 
 | Entity | Shows |
 |:--|:--|
-| `light.<name>_light` | RGB mixed from the five channels, brightness, the lamp's effects, `transition`. Attribute `channels` with the real values in %. |
+| `light.<name>_light` | RGB mixed from the model's LED channels, brightness, the lamp's effects, `transition`. Attribute `channels` with the real values in %. |
 | `number.<name>_pink`, `_cyan`, `_blue`, `_purple`, `_cold_white` | Reef models: one channel each, 0 to 100 %. Above 0 switches on, all at 0 really switches off. |
 | `number.<name>_pink`, `_blue`, `_cold_white`, `_pure_white`, `_warm_white` | Plant models, the same |
+| `number.<name>_red`, `_green`, `_blue`, `_white` | AquaSky 3.0: four RGBW channels, 0 to 100 %, plus 11 native weather/moon effects |
 | `select.<name>_mode` | `manual` (Home Assistant decides the colour), `automatic` or `professional` (the lamp's program) |
+| `select.<name>_effect` | One-click native lamp effects (`off` plus 4 effects on Reef/Plant or 11 on AquaSky 3.0) |
+| `select.<name>_preset` | AquaSky 3.0 only: built-in RGBW colour presets, onboard lamp presets (`Lamp P1`–`Lamp P4`), and up to 20 local custom presets (managed under **Settings > Devices & services > Fluval Aquarium LED > ⚙️ > Colour presets**) |
 | `select.<name>_profile` | Saved profiles. Picking one writes it into the lamp and switches to `professional`. Shows the one running. |
-| `button.<name>_save_profile` | Save the professional program the lamp holds right now as a new profile |
+| `button.<name>_save_profile` | Save the professional program the lamp holds right now as a new profile (or use `fluvalble.save_profile` with a custom `name`) |
 | `switch.<name>_hold_state` | Home Assistant restores what it last set (late echoes, the lamp's own scene after power-on or a power cut), at most once a minute |
 
 <details>
@@ -145,6 +149,50 @@ data:
     - { time: "10:00", pink: 22, cyan: 77, blue: 100, purple: 66, cold_white: 44 }
     - { time: "19:00", pink: 22, cyan: 77, blue: 100, purple: 66, cold_white: 44 }
     - { time: "21:00", blue: 5 }
+```
+
+</details>
+
+<details>
+<summary>Colour presets (AquaSky 3.0)</summary>
+
+On models that support RGBW colour presets (AquaSky 3.0), `select.<name>_preset` gives one-click manual lighting looks:
+
+- **8 built-in RGBW presets** (Balanced Community, Natural Daylight, High-Tech Planted, Warm Sunrise / Sunset, Crisp Cool White, Deep Blue / Actinics, Moonlight, Viewing / Photo).
+- **Onboard lamp presets (`Lamp P1`–`Lamp P4`)** read directly from the lamp's hardware memory (keys `105–108`).
+- **Up to 20 custom local presets** stored in Home Assistant:
+  1. Dial in the colour mix you want using the RGBW light popup or the Red / Green / Blue / White sliders.
+  2. Open **Settings > Devices & services > Fluval Aquarium LED**, click the **⚙️ (Configure)** gear icon next to your lamp (in the integration's options dialog, not the *Configuration* card on the device page), and choose **Colour presets** to save, rename, or delete custom presets.
+  3. Or save directly via an action:
+
+```yaml
+action: fluvalble.save_preset
+target:
+  entity_id: light.aquasky_light
+data:
+  name: "Feeding Glow"
+```
+
+</details>
+
+<details>
+<summary>Automatic schedule with <code>fluvalble.set_auto_program</code></summary>
+
+Write sunrise, sunset, optional sleep time, and day/night channel levels directly into the lamp's Automatic schedule:
+
+```yaml
+action: fluvalble.set_auto_program
+target:
+  entity_id: light.aquasky_light
+data:
+  sunrise: "07:30"
+  sunrise_ramp_min: 45
+  sunset: "19:30"
+  sunset_ramp_min: 30
+  sleep: "22:30"
+  day: { red: 35, green: 35, blue: 20, white: 80 }
+  night: { blue: 5 }
+  activate: true
 ```
 
 </details>
@@ -236,6 +284,7 @@ When you open an [issue](https://github.com/SH1FT-W/fluval/issues), attach the d
 | Part | What it does |
 |:--|:--|
 | FFF0 service | Commands on FFF2, replies as notifications on FFF1, also through ESPHome Bluetooth proxies. One queue for all commands, firm time limits. |
+| FACEBD service | AquaSky 3.0: raw CBOR commands on `facebd01`, state reads and notifications on `facebd02` (clock sync via Unix ms and UTC offset). |
 | `D1` + CBOR | Mode, power, channels and effects as separate frames, like the app, then a state read as confirmation |
 | `D2` state | The full state, split over several packets and put back together |
 | Polling | On top of notifications: every 30 seconds while connected, every 5 minutes without **Keep connected**, less often after three failures (up to every 5 minutes) |

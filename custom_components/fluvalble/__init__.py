@@ -16,7 +16,7 @@ import voluptuous as vol
 from .const import CONF_KEEP_CONNECTED, DOMAIN, WEEKDAYS
 from .coordinator import FluvalCoordinator
 from .products import ALL_CHANNELS
-from .protocol import EFFECTS
+from .protocol import ALL_EFFECTS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -35,6 +35,7 @@ type FluvalConfigEntry = ConfigEntry[FluvalCoordinator]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 _PERCENT = vol.All(vol.Coerce(int), vol.Range(min=0, max=100))
 _PRO_CHANNELS: dict[vol.Marker, object] = {vol.Optional(c, default=0): _PERCENT for c in ALL_CHANNELS}
+_AUTO_CHANNELS: dict[vol.Marker, object] = {vol.Optional(c): _PERCENT for c in ALL_CHANNELS}
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -72,7 +73,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                         {
                             vol.Required("start"): _minutes,
                             vol.Required("end"): _minutes,
-                            vol.Required("effect"): vol.In(list(EFFECTS)),
+                            vol.Required("effect"): vol.In(list(ALL_EFFECTS)),
                             vol.Optional("weekdays"): vol.All(cv.ensure_list, [vol.In(list(WEEKDAYS))]),
                             vol.Optional("enabled", default=True): cv.boolean,
                         }
@@ -97,6 +98,39 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             vol.Optional("activate", default=True): cv.boolean,
         },
         func="async_set_pro_program",
+    )
+    service.async_register_platform_entity_service(
+        hass,
+        DOMAIN,
+        "set_auto_program",
+        entity_domain=LIGHT_DOMAIN,
+        schema={
+            vol.Required("sunrise"): _minutes,
+            vol.Optional("sunrise_ramp_min", default=60): vol.All(vol.Coerce(int), vol.Range(min=0, max=240)),
+            vol.Required("sunset"): _minutes,
+            vol.Optional("sunset_ramp_min", default=60): vol.All(vol.Coerce(int), vol.Range(min=0, max=240)),
+            vol.Optional("sleep"): _minutes,
+            vol.Optional("day", default={}): vol.Schema(_AUTO_CHANNELS),
+            vol.Optional("night", default={}): vol.Schema(_AUTO_CHANNELS),
+            vol.Optional("activate", default=True): cv.boolean,
+        },
+        func="async_set_auto_program",
+    )
+    service.async_register_platform_entity_service(
+        hass,
+        DOMAIN,
+        "save_profile",
+        entity_domain=LIGHT_DOMAIN,
+        schema={vol.Optional("name"): cv.string},
+        func="async_save_profile",
+    )
+    service.async_register_platform_entity_service(
+        hass,
+        DOMAIN,
+        "save_preset",
+        entity_domain=LIGHT_DOMAIN,
+        schema={vol.Required("name"): cv.string},
+        func="async_save_preset",
     )
     return True
 

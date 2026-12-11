@@ -21,6 +21,21 @@
       "cold_white": {
         "default": "mdi:brightness-percent"
       },
+      "pure_white": {
+        "default": "mdi:brightness-percent"
+      },
+      "warm_white": {
+        "default": "mdi:brightness-percent"
+      },
+      "red": {
+        "default": "mdi:brightness-percent"
+      },
+      "green": {
+        "default": "mdi:brightness-percent"
+      },
+      "white": {
+        "default": "mdi:brightness-percent"
+      },
       "weather_effect_minutes": {
         "default": "mdi:timer-outline"
       }
@@ -33,6 +48,26 @@
           "automatic": "mdi:calendar-clock",
           "professional": "mdi:chart-bell-curve-cumulative"
         }
+      },
+      "effect": {
+        "default": "mdi:weather-lightning",
+        "state": {
+          "off": "mdi:weather-sunny-off",
+          "thunderstorm": "mdi:weather-lightning-rainy",
+          "lightning": "mdi:weather-lightning",
+          "sun_and_lightning": "mdi:weather-partly-lightning",
+          "colour_cycle": "mdi:palette-outline",
+          "mostly_sunny": "mdi:weather-sunny",
+          "partly_sunny": "mdi:weather-partly-cloudy",
+          "partly_cloudy": "mdi:weather-partly-cloudy",
+          "mostly_cloudy": "mdi:weather-cloudy",
+          "full_moon": "mdi:moon-full",
+          "half_moon": "mdi:moon-first-quarter",
+          "crescent_moon": "mdi:moon-waxing-crescent"
+        }
+      },
+      "preset": {
+        "default": "mdi:palette-swatch-outline"
       },
       "weather_effects": {
         "default": "mdi:weather-lightning"
@@ -92,6 +127,15 @@
     },
     "set_pro_program": {
       "service": "mdi:chart-timeline-variant"
+    },
+    "set_auto_program": {
+      "service": "mdi:weather-sunset"
+    },
+    "save_profile": {
+      "service": "mdi:content-save-plus-outline"
+    },
+    "save_preset": {
+      "service": "mdi:palette-swatch-outline"
     }
   }
 }

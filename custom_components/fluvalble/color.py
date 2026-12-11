@@ -1,9 +1,9 @@
-"""RGB colour ↔ the five LED channels of a lamp.
+"""RGB colour ↔ the physical LED channels of a lamp.
 
-Based on the spectra of the LED colours in the FluvalConnect app (``540_reef.txt``, ``540_plant.txt``),
-converted to CIE XYZ (taken from MrMooreUK/fluvalble, Apache-2.0, see NOTICE; table in ``products.py``).
-A requested colour is mixed from at most three channels so that it comes as close as possible; the other way
-round the channel levels give the colour Home Assistant shows.
+Based on the spectra of the LED colours in the FluvalConnect app (``540_reef.txt``, ``540_plant.txt``,
+``532_new.txt``), converted to CIE XYZ (taken from MrMooreUK/fluvalble, Apache-2.0, see NOTICE; table in
+``products.py``). A requested colour is mixed from at most three channels so that it comes as close as possible;
+for RGBW fixtures (AquaSky 3.0), neutral white uses the dedicated White channel and chromatic colours fit R/G/B.
 """
 
 from __future__ import annotations
@@ -24,6 +24,7 @@ _XYZ_TO_RGB = (
     (0.0556434, -0.2040259, 1.0572252),
 )
 _EPS = 1e-10
+_RGBW_NEUTRAL_TOLERANCE = 8
 
 
 def _dot(a: tuple[float, ...] | list[float], b: tuple[float, ...] | list[float]) -> float:
@@ -50,7 +51,7 @@ def _solve(m: list[list[float]], v: list[float]) -> list[float] | None:
 def _fit(target: tuple[float, float, float], xyz: XYZ) -> list[float]:
     """Nicht-negative Kanalmischung, die `target` (XYZ) am nächsten kommt."""
     best: tuple[float, float, list[float]] | None = None
-    for count in (1, 2, 3):
+    for count in range(1, min(3, len(xyz)) + 1):
         for idx in combinations(range(len(xyz)), count):
             cols = [xyz[i] for i in idx]
             sol = _solve([[_dot(a, b) for b in cols] for a in cols], [_dot(c, target) for c in cols])
@@ -78,20 +79,34 @@ def _to_srgb(c: float) -> int:
     return max(0, min(255, round(v * 255)))
 
 
-def rgb_to_levels(rgb: tuple[int, int, int], brightness: int, xyz: XYZ = REEF_XYZ) -> Levels:
+def rgb_to_levels(rgb: tuple[int, int, int], brightness: int, xyz: XYZ = REEF_XYZ, *, rgbw: bool = False) -> Levels:
     """Wunschfarbe + Helligkeit (1–255) → Kanalwerte in %; der hellste Kanal bekommt `brightness`."""
+    scale = max(0, min(255, brightness)) / 255 * 100
+    if rgbw and len(xyz) == 4:
+        if max(rgb) <= 0:
+            return (0, 0, 0, 0)
+        if max(rgb) - min(rgb) <= _RGBW_NEUTRAL_TOLERANCE:
+            return (0, 0, 0, clamp(scale))
+        lin = tuple(_to_linear(c) for c in rgb)
+        target = (_dot(_RGB_TO_XYZ[0], lin), _dot(_RGB_TO_XYZ[1], lin), _dot(_RGB_TO_XYZ[2], lin))
+        fitted = _fit(target, xyz[:3])
+        peak = max(fitted)
+        if peak <= _EPS:
+            return (0, 0, 0, 0)
+        return (*(clamp(x / peak * scale) for x in fitted), 0)
     lin = tuple(_to_linear(c) for c in rgb)
     target = (_dot(_RGB_TO_XYZ[0], lin), _dot(_RGB_TO_XYZ[1], lin), _dot(_RGB_TO_XYZ[2], lin))
     levels = _fit(target, xyz)
     peak = max(levels)
     if peak <= _EPS:
-        return (0, 0, 0, 0, 0)
-    scale = max(0, min(255, brightness)) / 255 * 100
-    return tuple(clamp(x / peak * scale) for x in levels)  # type: ignore[return-value]
+        return (0,) * len(xyz)
+    return tuple(clamp(x / peak * scale) for x in levels)
 
 
-def levels_to_rgb(levels: Levels, xyz: XYZ = REEF_XYZ) -> tuple[int, int, int]:
+def levels_to_rgb(levels: Levels, xyz: XYZ = REEF_XYZ, *, rgbw: bool = False) -> tuple[int, int, int]:
     """Kanalwerte → angezeigte Farbe (auf volle Helligkeit normiert)."""
+    if rgbw and len(levels) == 4 and levels[3] > 0 and not any(levels[:3]):
+        return (255, 255, 255)
     mixed = [sum(col[ax] * lv / 100 for col, lv in zip(xyz, levels, strict=True)) for ax in range(3)]
     lin = [_dot(row, mixed) for row in _XYZ_TO_RGB]
     peak = max(lin)

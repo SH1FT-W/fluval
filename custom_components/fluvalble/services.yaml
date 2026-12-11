@@ -16,6 +16,9 @@ set_channels:
     cold_white: *pct
     pure_white: *pct
     warm_white: *pct
+    red: *pct
+    green: *pct
+    white: *pct
     transition:
       selector:
         number:
@@ -58,3 +61,74 @@ set_pro_program:
       default: true
       selector:
         boolean:
+
+set_auto_program:
+  target:
+    entity:
+      integration: fluvalble
+      domain: light
+  fields:
+    sunrise:
+      required: true
+      example: "08:00"
+      selector:
+        time:
+    sunrise_ramp_min:
+      default: 60
+      selector:
+        number:
+          min: 0
+          max: 240
+          unit_of_measurement: min
+    sunset:
+      required: true
+      example: "18:00"
+      selector:
+        time:
+    sunset_ramp_min:
+      default: 60
+      selector:
+        number:
+          min: 0
+          max: 240
+          unit_of_measurement: min
+    sleep:
+      example: "20:00"
+      selector:
+        time:
+    day:
+      required: true
+      example: '{"red": 40, "green": 30, "blue": 20, "white": 50}'
+      selector:
+        object:
+    night:
+      example: '{"blue": 5}'
+      selector:
+        object:
+    activate:
+      default: true
+      selector:
+        boolean:
+
+save_profile:
+  target:
+    entity:
+      integration: fluvalble
+      domain: light
+  fields:
+    name:
+      example: "Planted Daylight"
+      selector:
+        text:
+
+save_preset:
+  target:
+    entity:
+      integration: fluvalble
+      domain: light
+  fields:
+    name:
+      required: true
+      example: "Evening Blue"
+      selector:
+        text:

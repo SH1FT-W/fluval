@@ -17,7 +17,12 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: FluvalC
     s = c.state
     link = c.link
     return {
-        "product": {"id": c.product.product_id, "model": c.product.model, "channels": list(c.product.channels)},
+        "product": {
+            "id": c.product.product_id,
+            "model": c.product.model,
+            "protocol": c.product.wire.name,
+            "channels": list(c.product.channels),
+        },
         "entry": async_redact_data({"data": dict(entry.data), "options": dict(entry.options)}, REDACT),
         "state": {
             "mode": s.mode,
@@ -25,6 +30,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: FluvalC
             "channels": list(s.channels) if s.channels else None,
             "effect": s.effect,
             "firmware": s.firmware,
+            "presets": {f"P{slot}": list(levels) for slot, levels in sorted(s.presets.items())},
             "raw_keys": sorted(s.raw),
         },
         "programs": c.programs(),

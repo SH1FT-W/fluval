@@ -9,7 +9,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import FluvalConfigEntry
 from .entity import FluvalEntity
-from .protocol import MODES
+from .protocol import EFFECT_NONE, MODES
 
 PARALLEL_UPDATES = 0
 
@@ -17,13 +17,16 @@ PARALLEL_UPDATES = 0
 async def async_setup_entry(
     hass: HomeAssistant, entry: FluvalConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
-    async_add_entities(
-        [
-            FluvalMode(entry.runtime_data, "mode", "mode"),
-            WeatherEffects(entry.runtime_data, "weather_effects", "weather_effects"),
-            FluvalProfile(entry.runtime_data, "profile", "profile"),
-        ]
-    )
+    c = entry.runtime_data
+    entities: list[SelectEntity] = [
+        FluvalMode(c, "mode", "mode"),
+        FluvalEffect(c, "effect", "effect"),
+        WeatherEffects(c, "weather_effects", "weather_effects"),
+        FluvalProfile(c, "profile", "profile"),
+    ]
+    if c.product.supports_presets:
+        entities.append(FluvalPreset(c, "preset", "preset"))
+    async_add_entities(entities)
 
 
 class FluvalMode(FluvalEntity, SelectEntity):
@@ -36,6 +39,40 @@ class FluvalMode(FluvalEntity, SelectEntity):
 
     async def async_select_option(self, option: str) -> None:
         await self.coordinator.async_set_mode(option)
+
+
+class FluvalEffect(FluvalEntity, SelectEntity):
+    """One-click native lamp effect selector (4 effects on Reef/Plant, 11 on AquaSky 3.0)."""
+
+    _platform = "select"
+
+    @property
+    def options(self) -> list[str]:
+        return [EFFECT_NONE, *self.coordinator.product.effects]
+
+    @property
+    def current_option(self) -> str:
+        return self.coordinator.product.effect_names.get(self.coordinator.state.effect or 0, EFFECT_NONE)
+
+    async def async_select_option(self, option: str) -> None:
+        await self.coordinator.async_set_effect(self.coordinator.product.effects.get(option, 0))
+
+
+class FluvalPreset(FluvalEntity, SelectEntity):
+    """Manual colour presets (built-in RGBW presets, lamp onboard P1–P4, and local custom presets)."""
+
+    _platform = "select"
+
+    @property
+    def options(self) -> list[str]:
+        return list(self.coordinator.all_presets())
+
+    @property
+    def current_option(self) -> str | None:
+        return self.coordinator.active_preset()
+
+    async def async_select_option(self, option: str) -> None:
+        await self.coordinator.async_apply_preset(option)
 
 
 class WeatherEffects(FluvalEntity, SelectEntity):

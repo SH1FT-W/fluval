@@ -189,6 +189,16 @@ class FakeLamp:
         for i, key in enumerate(protocol.KEY_CHANNELS):
             if key in values:
                 self.channels[i] = values[key]
+        if 8 in values:
+            self.sunrise = values[8]
+        if 9 in values:
+            self.sunset = values[9]
+        if 10 in values:
+            self.sleep = values[10]
+        if 11 in values:
+            self.day = values[11]
+        if 12 in values:
+            self.night = values[12]
         if 14 in values:
             self.effect = values[14]
         if 15 in values:
@@ -235,6 +245,8 @@ def fast():
     with (
         patch("custom_components.fluvalble.ble.COMMAND_GAP", 0),
         patch("custom_components.fluvalble.ble.CHUNK_GAP", 0),
+        patch("custom_components.fluvalble.ble.FACEBD_POST_WRITE_DELAY", 0),
+        patch("custom_components.fluvalble.ble.FACEBD_POLL_STEP", 0.01),
         patch("custom_components.fluvalble.ble.STATUS_TIMEOUT", 0.05),
         patch("custom_components.fluvalble.ble.CONFIRM_RETRY_TIMEOUT", 0.05),
     ):
