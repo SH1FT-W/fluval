@@ -90,8 +90,9 @@
     },
     "error": {
       "name_empty": "Bitte einen Namen eingeben.",
-      "name_taken": "Dieser Name ist schon vergeben.",
+      "name_taken": "Ein anderes Profil heißt schon so.",
       "name_too_long": "Der Name darf höchstens 100 Zeichen haben.",
+      "preset_name_taken": "Ein Farb-Preset mit diesem Namen existiert bereits.",
       "too_many_presets": "Höchstens 20 eigene Farb-Presets lassen sich speichern. Erst eines löschen.",
       "no_lamp_state": "Die Lampe hat noch keinen aktuellen Zustand gemeldet."
     },
@@ -334,7 +335,7 @@
     },
     "set_auto_program": {
       "name": "Automatik-Programm setzen",
-      "description": "Schreibt Sonnenaufgang, Sonnenuntergang, Schlafenszeit sowie Tag-/Nacht-Kanäle in das Automatik-Programm der Lampe.",
+      "description": "Schreibt Sonnenaufgang, Sonnenuntergang, Schlafenszeit sowie Tag-/Nacht-Kanäle in das Automatik-Programm der Lampe (AquaSky 3.0 / FACEBD-Modelle).",
       "fields": {
         "sunrise": {
           "name": "Sonnenaufgang",
@@ -448,6 +449,9 @@
     },
     "bad_auto": {
       "message": "Ungültiges Automatik-Programm: {error}"
+    },
+    "auto_program_not_supported": {
+      "message": "Das Setzen des Automatik-Programms wird nur bei AquaSky-3.0-Lampen (FACEBD) unterstützt."
     },
     "presets_not_supported": {
       "message": "Dieses Lampenmodell unterstützt keine Farb-Presets."

@@ -110,7 +110,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             vol.Required("sunset"): _minutes,
             vol.Optional("sunset_ramp_min", default=60): vol.All(vol.Coerce(int), vol.Range(min=0, max=240)),
             vol.Optional("sleep"): _minutes,
-            vol.Optional("day", default={}): vol.Schema(_AUTO_CHANNELS),
+            vol.Required("day"): vol.Schema(_AUTO_CHANNELS),
             vol.Optional("night", default={}): vol.Schema(_AUTO_CHANNELS),
             vol.Optional("activate", default=True): cv.boolean,
         },

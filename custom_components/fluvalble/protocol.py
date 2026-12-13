@@ -350,7 +350,9 @@ class WireProtocol:
         return [clock_packet(now)] if self.framed else facebd_clock_packets(now)
 
     def encode_auto(self, auto: AutoProgram) -> dict[int, Any]:
-        """Encode an AutoProgram into CBOR key/value pairs for this wire protocol."""
+        """Encode an AutoProgram into CBOR key/value pairs (FACEBD models only)."""
+        if self.framed:
+            raise ProtocolError("Automatik-Programm wird für dieses Protokoll nicht unterstützt")
         n = len(self.key_channels)
         if not (0 <= auto.sunrise < 1440 and 0 <= auto.sunset < 1440):
             raise ProtocolError("ungültige Uhrzeit")
@@ -362,15 +364,6 @@ class WireProtocol:
             raise ProtocolError(f"{n} Kanäle erforderlich")
         day = bytes(clamp(v) for v in auto.day)
         night = bytes(clamp(v) for v in auto.night)
-        if self.framed:
-            sleep_bytes = b"\xff\xff" if auto.sleep is None else bytes((auto.sleep // 60, auto.sleep % 60))
-            return {
-                KEY_SUNRISE: bytes((auto.sunrise // 60, auto.sunrise % 60, auto.sunrise_ramp)),
-                KEY_SUNSET: bytes((auto.sunset // 60, auto.sunset % 60, auto.sunset_ramp)),
-                KEY_SLEEP: sleep_bytes,
-                KEY_DAY_LEVELS: day,
-                KEY_NIGHT_LEVELS: night,
-            }
         return {
             FACEBD_KEY_SUNRISE: [auto.sunrise, (auto.sunrise + auto.sunrise_ramp) % 1440],
             FACEBD_KEY_SUNSET: [(auto.sunset - auto.sunset_ramp) % 1440, auto.sunset],

@@ -90,8 +90,9 @@
     },
     "error": {
       "name_empty": "Please enter a name.",
-      "name_taken": "That name is already in use.",
+      "name_taken": "Another profile already has this name.",
       "name_too_long": "The name may have at most 100 characters.",
+      "preset_name_taken": "A colour preset with this name already exists.",
       "too_many_presets": "At most 20 custom colour presets can be saved. Delete one first.",
       "no_lamp_state": "The lamp has not reported its current state yet."
     },
@@ -334,7 +335,7 @@
     },
     "set_auto_program": {
       "name": "Set automatic program",
-      "description": "Writes sunrise, sunset, sleep time, and daytime/nighttime channel levels to the lamp's Automatic schedule.",
+      "description": "Writes sunrise, sunset, sleep time, and daytime/nighttime channel levels to the lamp's Automatic schedule (AquaSky 3.0 / FACEBD models).",
       "fields": {
         "sunrise": {
           "name": "Sunrise",
@@ -448,6 +449,9 @@
     },
     "bad_auto": {
       "message": "Invalid automatic program: {error}"
+    },
+    "auto_program_not_supported": {
+      "message": "Setting the automatic program is only supported on AquaSky 3.0 (FACEBD) lamps."
     },
     "presets_not_supported": {
       "message": "This lamp model does not support colour presets."

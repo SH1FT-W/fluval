@@ -20,10 +20,11 @@ async def async_setup_entry(
     c = entry.runtime_data
     entities: list[SelectEntity] = [
         FluvalMode(c, "mode", "mode"),
-        FluvalEffect(c, "effect", "effect"),
         WeatherEffects(c, "weather_effects", "weather_effects"),
         FluvalProfile(c, "profile", "profile"),
     ]
+    if not c.product.wire.framed:
+        entities.append(FluvalEffect(c, "effect", "effect"))
     if c.product.supports_presets:
         entities.append(FluvalPreset(c, "preset", "preset"))
     async_add_entities(entities)

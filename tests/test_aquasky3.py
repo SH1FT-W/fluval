@@ -973,9 +973,8 @@ def test_presets_store_and_auto_protocol_validation():
     assert FACEBD_PROTOCOL.decode_auto(FACEBD_PROTOCOL.encode_auto(auto_no_sleep)) == auto_no_sleep
 
     auto_spp = AutoProgram(420, 45, 1140, 30, 1320, (20, 50, 80, 40, 30), (0, 0, 5, 0, 0))
-    assert SPP_PROTOCOL.decode_auto(SPP_PROTOCOL.encode_auto(auto_spp)) == auto_spp
-    auto_spp_nosleep = AutoProgram(420, 45, 1140, 30, None, (20, 50, 80, 40, 30), (0, 0, 5, 0, 0))
-    assert SPP_PROTOCOL.decode_auto(SPP_PROTOCOL.encode_auto(auto_spp_nosleep)) == auto_spp_nosleep
+    with pytest.raises(ProtocolError):
+        SPP_PROTOCOL.encode_auto(auto_spp)
 
     for bad_auto in (
         AutoProgram(1440, 30, 1080, 30, None, (0, 0, 0, 0), (0, 0, 0, 0)),
@@ -1071,7 +1070,7 @@ async def test_aquasky_presets_builtin_onboard_and_custom(
     )["errors"] == {"name": "name_too_long"}
     assert (await hass.config_entries.options.async_configure(flow, {"name": "Lamp P1", "delete": False}))[
         "errors"
-    ] == {"name": "name_taken"}
+    ] == {"name": "preset_name_taken"}
     result = await hass.config_entries.options.async_configure(flow, {"name": "Evening Warm", "delete": False})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
@@ -1107,7 +1106,7 @@ async def test_aquasky_presets_builtin_onboard_and_custom(
         "errors"
     ] == {"name": "name_too_long"}
     assert (await hass.config_entries.options.async_configure(flow, {"name": "Balanced Community"}))["errors"] == {
-        "name": "name_taken"
+        "name": "preset_name_taken"
     }
     result = await hass.config_entries.options.async_configure(flow, {"name": "Tank Night"})
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -1258,10 +1257,11 @@ async def test_aquasky_effect_select_auto_and_save_profile_service(
         )
 
 
-async def test_reef_keeps_existing_entities_and_gates_presets(hass: HomeAssistant, setup, lamp):
-    """Reef Nano 4.0 keeps upstream entities/options intact, gates presets off, and supports effect select + Auto."""
-    # Presets are strictly gated off on Reef Nano 4.0
+async def test_reef_keeps_existing_entities_and_gates_aquasky_features(hass: HomeAssistant, setup, lamp):
+    """Reef Nano 4.0 keeps all upstream entities untouched and gates presets, effect select, and set_auto_program."""
+    # AquaSky-only entities are strictly gated off on Reef Nano 4.0
     assert hass.states.get("select.reefnano4_0_000001_preset") is None
+    assert hass.states.get("select.reefnano4_0_000001_effect") is None
     with pytest.raises(HomeAssistantError, match="does not support colour presets"):
         await hass.services.async_call(
             DOMAIN, "save_preset", {"entity_id": "light.reefnano4_0_000001_light", "name": "Reef"}, blocking=True
@@ -1273,36 +1273,23 @@ async def test_reef_keeps_existing_entities_and_gates_presets(hass: HomeAssistan
     assert hass.states.get("select.reefnano4_0_000001_weather_effects") is not None
     assert hass.states.get("number.reefnano4_0_000001_weather_effect_minutes") is not None
 
-    # Top-level effect select works on Reef Nano 4.0
-    await hass.services.async_call(
-        "select",
-        "select_option",
-        {"entity_id": "select.reefnano4_0_000001_effect", "option": "lightning"},
-        blocking=True,
-    )
-    assert lamp.effect == 1
-    await hass.services.async_call(
-        "select", "select_option", {"entity_id": "select.reefnano4_0_000001_effect", "option": "off"}, blocking=True
-    )
-    assert lamp.effect == 0
-
-    # fluvalble.set_auto_program writes SPP keys 8-12
-    await hass.services.async_call(
-        DOMAIN,
-        "set_auto_program",
-        {
-            "entity_id": "light.reefnano4_0_000001_light",
-            "sunrise": "08:00",
-            "sunrise_ramp_min": 30,
-            "sunset": "18:00",
-            "sunset_ramp_min": 45,
-            "sleep": "21:30",
-            "day": {"pink": 20, "cyan": 60, "blue": 90, "purple": 50, "cold_white": 30},
-            "night": {"blue": 5},
-            "activate": True,
-        },
-        blocking=True,
-    )
-    assert lamp.mode == 1
-    assert lamp.sunrise == bytes((8, 0, 30)) and lamp.sunset == bytes((18, 0, 45)) and lamp.sleep == bytes((21, 30))
-    assert lamp.day == bytes((20, 60, 90, 50, 30)) and lamp.night == bytes((0, 0, 5, 0, 0))
+    # fluvalble.set_auto_program rejects FFF0 lamps without touching the lamp
+    commands_before = len(lamp.commands)
+    with pytest.raises(HomeAssistantError, match=r"only supported on AquaSky 3\.0"):
+        await hass.services.async_call(
+            DOMAIN,
+            "set_auto_program",
+            {
+                "entity_id": "light.reefnano4_0_000001_light",
+                "sunrise": "08:00",
+                "sunrise_ramp_min": 30,
+                "sunset": "18:00",
+                "sunset_ramp_min": 45,
+                "sleep": "21:30",
+                "day": {"pink": 20, "cyan": 60, "blue": 90, "purple": 50, "cold_white": 30},
+                "night": {"blue": 5},
+                "activate": True,
+            },
+            blocking=True,
+        )
+    assert len(lamp.commands) == commands_before

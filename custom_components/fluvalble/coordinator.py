@@ -657,8 +657,10 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
     # --- Automatik-Programm (Sonnenaufgang / Sonnenuntergang / Schlafenszeit in der Lampe) -----------------
 
     async def async_set_auto_program(self, auto: AutoProgram, activate: bool) -> None:
-        """Write sunrise/sunset/sleep and day/night levels to the lamp; optionally switch to automatic mode."""
+        """Write sunrise/sunset/sleep and day/night levels to FACEBD lamps; optionally switch to automatic mode."""
         w = self.product.wire
+        if w.framed:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="auto_program_not_supported")
         try:
             frame = w.encode_auto(auto)
         except ProtocolError as err:

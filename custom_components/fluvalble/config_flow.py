@@ -221,7 +221,7 @@ class FluvalOptionsFlow(OptionsFlowWithReload):
             elif len(name) > PROFILE_NAME_MAX:
                 errors["name"] = "name_too_long"
             elif name in taken:
-                errors["name"] = "name_taken"
+                errors["name"] = "preset_name_taken"
             elif len(saved) >= PRESETS_MAX:
                 errors["base"] = "too_many_presets"
             else:
@@ -269,7 +269,7 @@ class FluvalOptionsFlow(OptionsFlowWithReload):
             elif len(name) > PROFILE_NAME_MAX:
                 errors["name"] = "name_too_long"
             elif name in taken:
-                errors["name"] = "name_taken"
+                errors["name"] = "preset_name_taken"
             else:
                 renamed = preset_store.ColorPreset(name, preset.levels)
                 return self._save(presets=[renamed if p is preset else p for p in saved])

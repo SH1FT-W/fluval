@@ -81,7 +81,7 @@ The entry reloads when the options are saved. Once profiles exist, the options f
 | `number.<name>_pink`, `_blue`, `_cold_white`, `_pure_white`, `_warm_white` | Plant models, the same |
 | `number.<name>_red`, `_green`, `_blue`, `_white` | AquaSky 3.0: four RGBW channels, 0 to 100 %, plus 11 native weather/moon effects |
 | `select.<name>_mode` | `manual` (Home Assistant decides the colour), `automatic` or `professional` (the lamp's program) |
-| `select.<name>_effect` | One-click native lamp effects (`off` plus 4 effects on Reef/Plant or 11 on AquaSky 3.0) |
+| `select.<name>_effect` | AquaSky 3.0 only: one-click native lamp effects (`off` plus 11 effects) |
 | `select.<name>_preset` | AquaSky 3.0 only: built-in RGBW colour presets, onboard lamp presets (`Lamp P1`–`Lamp P4`), and up to 20 local custom presets (managed under **Settings > Devices & services > Fluval Aquarium LED > ⚙️ > Colour presets**) |
 | `select.<name>_profile` | Saved profiles. Picking one writes it into the lamp and switches to `professional`. Shows the one running. |
 | `button.<name>_save_profile` | Save the professional program the lamp holds right now as a new profile (or use `fluvalble.save_profile` with a custom `name`) |
@@ -158,7 +158,7 @@ data:
 
 On models that support RGBW colour presets (AquaSky 3.0), `select.<name>_preset` gives one-click manual lighting looks:
 
-- **8 built-in RGBW presets** (Balanced Community, Natural Daylight, High-Tech Planted, Warm Sunrise / Sunset, Crisp Cool White, Deep Blue / Actinics, Moonlight, Viewing / Photo).
+- **8 built-in RGBW presets** (Balanced Community, Natural Daylight, Crisp White, Planted Growth, Deep Water / Cichlid, Warm Sunset, Evening Twilight, Blue Moonlight).
 - **Onboard lamp presets (`Lamp P1`–`Lamp P4`)** read directly from the lamp's hardware memory (keys `105–108`).
 - **Up to 20 custom local presets** stored in Home Assistant:
   1. Dial in the colour mix you want using the RGBW light popup or the Red / Green / Blue / White sliders.
@@ -176,9 +176,9 @@ data:
 </details>
 
 <details>
-<summary>Automatic schedule with <code>fluvalble.set_auto_program</code></summary>
+<summary>Automatic schedule with <code>fluvalble.set_auto_program</code> (AquaSky 3.0)</summary>
 
-Write sunrise, sunset, optional sleep time, and day/night channel levels directly into the lamp's Automatic schedule:
+Write sunrise, sunset, optional sleep time, and day/night channel levels directly into the Automatic schedule of AquaSky 3.0 (FACEBD) lamps:
 
 ```yaml
 action: fluvalble.set_auto_program
