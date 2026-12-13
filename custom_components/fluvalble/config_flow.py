@@ -34,7 +34,14 @@ from .const import (
     PROFILE_NAME_MAX,
     PROXY_AUTO,
 )
-from .products import DEFAULT_PRODUCT, Product, product_for, product_id_from_advertisement
+from .products import (
+    AQUASKY_PRODUCT,
+    DEFAULT_PRODUCT,
+    Product,
+    has_facebd_service,
+    product_for,
+    product_id_from_advertisement,
+)
 
 
 def product_id(info: bluetooth.BluetoothServiceInfoBleak) -> int | None:
@@ -46,8 +53,11 @@ def detect(info: bluetooth.BluetoothServiceInfoBleak) -> Product | None:
     """Supported model of this advertisement, or None (old generation, other devices)."""
     if (product := product_for(product_id(info))) is not None:
         return product
-    if product_id(info) is None and (info.name or "").replace(" ", "").lower().startswith("reefnano"):
-        return DEFAULT_PRODUCT
+    if product_id(info) is None:
+        if has_facebd_service(info.service_uuids, info.service_data):
+            return AQUASKY_PRODUCT
+        if (info.name or "").replace(" ", "").lower().startswith("reefnano"):
+            return DEFAULT_PRODUCT
     return None
 
 
@@ -129,15 +139,24 @@ class FluvalOptionsFlow(OptionsFlowWithReload):
     def __init__(self) -> None:
         self._profile: str | None = None
 
+    def _channel_count(self) -> int:
+        if (product := product_for(self.config_entry.data.get(CONF_PRODUCT_ID))) is not None:
+            return len(product.channels)
+        if has_facebd_service(
+            self.config_entry.data.get("service_uuids") or (), self.config_entry.data.get("service_data") or {}
+        ):
+            return len(AQUASKY_PRODUCT.channels)
+        return len(DEFAULT_PRODUCT.channels)
+
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        if profile_store.load(self.config_entry.options):
+        if profile_store.load(self.config_entry.options, self._channel_count()):
             return self.async_show_menu(step_id="init", menu_options=["settings", "profiles"])
         return await self.async_step_settings()
 
     def _save(self, settings: dict[str, Any], profiles: list[profile_store.Profile]) -> ConfigFlowResult:
         """Options = settings plus the profiles and unreadable raw entries (key left out when there are none)."""
         data = dict(settings)
-        if raw := profile_store.dump(profiles, self.config_entry.options):
+        if raw := profile_store.dump(profiles, self.config_entry.options, self._channel_count()):
             data[CONF_PROFILES] = raw
         return self.async_create_entry(data=data)
 
@@ -149,7 +168,7 @@ class FluvalOptionsFlow(OptionsFlowWithReload):
         if user_input is not None:
             self._profile = user_input[CONF_PROFILES]
             return await self.async_step_profile()
-        names = [p.name for p in profile_store.load(self.config_entry.options)]
+        names = [p.name for p in profile_store.load(self.config_entry.options, self._channel_count())]
         if not names:  # emptied meanwhile (another options dialog or the options changed from outside)
             return self.async_abort(reason="profile_gone")
         schema = vol.Schema(
@@ -163,7 +182,7 @@ class FluvalOptionsFlow(OptionsFlowWithReload):
 
     async def async_step_profile(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Rename or delete one profile; the points come from the lamp (button "Save program as profile")."""
-        saved = profile_store.load(self.config_entry.options)
+        saved = profile_store.load(self.config_entry.options, self._channel_count())
         profile = next((p for p in saved if p.name == self._profile), None)
         if profile is None:  # changed in the meantime (e.g. the button saved another profile)
             return self.async_abort(reason="profile_gone")
@@ -197,7 +216,7 @@ class FluvalOptionsFlow(OptionsFlowWithReload):
 
     async def async_step_settings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
-            return self._save(user_input, profile_store.load(self.config_entry.options))
+            return self._save(user_input, profile_store.load(self.config_entry.options, self._channel_count()))
         options = self.config_entry.options
         current = options.get(CONF_KEEP_CONNECTED, DEFAULT_KEEP_CONNECTED)
         preferred = options.get(CONF_PREFERRED_PROXY, PROXY_AUTO)

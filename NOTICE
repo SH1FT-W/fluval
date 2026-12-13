@@ -32,10 +32,11 @@ table comes from the MrMooreUK/fluvalble table.
 Protocol source
 ---------------
 
-The Bluetooth protocol (FFF0 service, D1/D2 CBOR frames, clock packet, CBOR
-keys), the product IDs and the LED spectrum data come from the official
-FluvalConnect app (eu.hagen.fluvalconnect), studied for interoperability.
-No code or assets of the app are included.
+The Bluetooth protocols (FFF0 service with D1/D2 CBOR frames and clock packet;
+FACEBD service with raw CBOR maps on facebd01/facebd02 and keys 99–123), the
+product IDs and the LED spectrum data come from the official FluvalConnect app
+(eu.hagen.fluvalconnect), studied for interoperability. No code or assets of
+the app are included.
 
 The Fluval logo in custom_components/fluvalble/brand/, assets/ and docs/ is
 the official logo of Fluval, used only to identify the supported devices.

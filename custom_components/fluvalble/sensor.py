@@ -70,7 +70,7 @@ SENSORS = (
         object_id="timed_effects",
         entity_category=EntityCategory.DIAGNOSTIC,
         value=_timed_effects,
-        attributes=lambda c: {"windows": [w.as_dict() for w in c.state.effect_windows or ()]},
+        attributes=lambda c: {"windows": [w.as_dict(c.product.effect_names) for w in c.state.effect_windows or ()]},
         always_available=False,
     ),
 )

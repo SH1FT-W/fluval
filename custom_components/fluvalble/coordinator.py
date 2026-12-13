@@ -59,15 +59,17 @@ from .const import (
     STORAGE_VERSION,
     UNREACHABLE_ISSUE,
 )
-from .products import DEFAULT_PRODUCT, Product, product_for, product_id_from_advertisement
+from .products import (
+    AQUASKY_PRODUCT,
+    DEFAULT_PRODUCT,
+    Product,
+    has_facebd_service,
+    product_for,
+    product_id_from_advertisement,
+)
 from .protocol import (
     CHANNELS,
     KEY_CHANNELS,
-    KEY_EFFECT,
-    KEY_EFFECT_SCHEDULE,
-    KEY_MODE,
-    KEY_POWER,
-    KEY_PRO,
     MODE_CODE,
     EffectWindow,
     LampState,
@@ -107,10 +109,10 @@ class Desired:
         }
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> Desired:
+    def from_dict(cls, data: dict[str, Any], channel_count: int = len(CHANNELS)) -> Desired:
         def levels(v: Any) -> Levels | None:
-            if isinstance(v, list) and len(v) == len(CHANNELS):
-                return tuple(protocol.clamp(x) for x in v)  # type: ignore[return-value]
+            if isinstance(v, list) and len(v) == channel_count:
+                return tuple(protocol.clamp(x) for x in v)
             return None
 
         mode = data.get("mode")
@@ -150,7 +152,9 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
         )
         self.address: str = entry.data[CONF_MAC].upper()
         self.product: Product = self._detect_product(hass, entry)
-        self.link = FluvalLink(hass, self.address, entry.title, self._on_status, self._on_link_change)
+        self.link = FluvalLink(
+            hass, self.address, entry.title, self._on_status, self._on_link_change, proto=self.product.wire
+        )
         preferred = entry.options.get(CONF_PREFERRED_PROXY, PROXY_AUTO)
         self.link.preferred = None if preferred == PROXY_AUTO else str(preferred).upper()
         self.state = LampState()
@@ -180,12 +184,17 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
         self.object_prefix = "fluval"
 
     def _detect_product(self, hass: HomeAssistant, entry: ConfigEntry) -> Product:
-        """Model from the entry (product ID saved at setup), else from the advertisement, else Reef Nano 4.0."""
+        """Model from the entry (product ID or FACEBD service), else from the advertisement, else Reef Nano 4.0."""
         if (product := product_for(entry.data.get(CONF_PRODUCT_ID))) is not None:
             return product
+        if has_facebd_service(entry.data.get("service_uuids") or (), entry.data.get("service_data") or {}):
+            return AQUASKY_PRODUCT
         info = bluetooth.async_last_service_info(hass, self.address, connectable=False)
-        if info is not None and (product := product_for(product_id_from_advertisement(info.manufacturer_data))):
-            return product
+        if info is not None:
+            if (product := product_for(product_id_from_advertisement(info.manufacturer_data))) is not None:
+                return product
+            if has_facebd_service(info.service_uuids, info.service_data):
+                return AQUASKY_PRODUCT
         return DEFAULT_PRODUCT
 
     # --- Start/Stopp ----------------------------------------------------------------------------------------
@@ -194,12 +203,12 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
         stored = await self._store.async_load()
         self._adopt = stored is None  # erster Start (auch nach dem Umstieg): Zustand der Lampe übernehmen
         stored = stored or {}
-        self.desired = Desired.from_dict(stored.get("desired") or {})
+        self.desired = Desired.from_dict(stored.get("desired") or {}, len(self.product.channels))
         self.hold = bool(stored.get("hold", True))
         self.weather_fx = str(stored.get("weather_fx", WEATHER_FX_OFF))
         self.weather_fx_minutes = int(stored.get("weather_fx_minutes", 10))
         self._resume_weather_effect(stored.get("weather_fx_running"))
-        if skipped := len(profile_store.unreadable(self.config_entry.options)):
+        if skipped := len(profile_store.unreadable(self.config_entry.options, len(self.product.channels))):
             # Not shown, but kept in the options as they are (profile_store.dump); say so instead of silently.
             self.note(f"{skipped} ungültige Profile in den Optionen übersprungen", logging.WARNING)
         if weather := self.config_entry.options.get(CONF_WEATHER):
@@ -276,7 +285,7 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
 
     @property
     def levels(self) -> Levels:
-        return self.state.channels or self.desired.channels or OFF_LEVELS
+        return self.state.channels or self.desired.channels or self.product.off_levels
 
     # --- Abfrage ---------------------------------------------------------------------------------------------
 
@@ -338,9 +347,10 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
 
     @callback
     def _on_status(self, update: dict[Any, Any]) -> None:
-        self.state = self.state.merge(update)
+        w = self.product.wire
+        self.state = self.state.merge(update, w)
         self.last_contact = dt_util.utcnow()
-        if self.state.firmware is not None and protocol.is_full_status(update):
+        if self.state.firmware is not None and (w.is_full_status(update) or not w.framed):
             self._update_firmware(self.state.firmware)
         if self._adopt and self.state.complete:
             self._adopt = False
@@ -392,7 +402,7 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
         if previous[0] is None or previous[1] != info.source or abs(info.rssi - previous[0]) > RSSI_STEP:
             super().async_update_listeners()
 
-    def _update_firmware(self, firmware: int) -> None:
+    def _update_firmware(self, firmware: int | str) -> None:
         reg = dr.async_get(self.hass)
         device = reg.async_get_device_by_identifier((DOMAIN, self.address), self.config_entry.entry_id)
         if device is not None and device.sw_version != str(firmware):
@@ -435,21 +445,22 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
             or (self._last_restore is not None and now - self._last_restore < RESTORE_BACKOFF)
         ):
             return []
+        w = self.product.wire
         frames: list[dict[int, Any]] = []
         if want.mode is not None and have.mode != want.mode:
-            frames.append({KEY_MODE: MODE_CODE[want.mode]})
+            frames.append({w.key_mode: MODE_CODE[want.mode]})
         if want.mode != MANUAL or want.power is None:
             return frames
         if not want.power:
             if have.power:
-                frames.append({KEY_POWER: False})
+                frames.append({w.key_power: False})
             return frames
         if not have.power:
-            frames.append({KEY_POWER: True})
+            frames.append({w.key_power: True})
         if want.effect and have.effect != want.effect:
-            frames.append({KEY_EFFECT: want.effect})
+            frames.append({w.key_effect: want.effect})
         elif not want.effect and want.channels is not None and (have.channels != want.channels or have.effect):
-            frames.append({**protocol.channel_values(want.channels), KEY_EFFECT: 0})
+            frames.append({**w.channel_values(want.channels), w.key_effect: 0})
         return frames
 
     async def _maintain(self) -> None:
@@ -470,7 +481,7 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
         if s.channels:
             parts.append("/".join(str(v) for v in s.channels))
         if s.effect:
-            parts.append(f"Effekt {protocol.EFFECT_NAMES.get(s.effect, s.effect)}")
+            parts.append(f"Effekt {self.product.effect_names.get(s.effect, s.effect)}")
         return " ".join(parts)
 
     def _describe_desired(self) -> str:
@@ -511,20 +522,22 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
             )
 
     def _manual_prefix(self) -> list[dict[int, Any]]:
-        return [] if self.state.mode == MANUAL else [{KEY_MODE: MODE_CODE[MANUAL]}]
+        w = self.product.wire
+        return [] if self.state.mode == MANUAL else [{w.key_mode: MODE_CODE[MANUAL]}]
 
     async def async_set_levels(self, levels: Levels, *, cancel_fade: bool = True) -> None:
         """Kanäle setzen. > 0 schaltet ein, alles 0 schaltet aus (die Lampe bleibt sonst leicht an)."""
         if cancel_fade:
             self._cancel_fade()
-        levels = tuple(protocol.clamp(v) for v in levels)  # type: ignore[assignment]
+        w = self.product.wire
+        levels = tuple(protocol.clamp(v) for v in levels)
         on = any(levels)
         frames = self._manual_prefix()
         if on and not self.state.power:
-            frames.append({KEY_POWER: True})
-        frames.append({**protocol.channel_values(levels), KEY_EFFECT: 0})
+            frames.append({w.key_power: True})
+        frames.append({**w.channel_values(levels), w.key_effect: 0})
         if not on and self.state.power is not False:
-            frames.append({KEY_POWER: False})
+            frames.append({w.key_power: False})
         self.desired.mode, self.desired.power, self.desired.channels, self.desired.effect = MANUAL, on, levels, 0
         if on:
             self.desired.last_on = levels
@@ -537,21 +550,22 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
         # Vom angezeigten Stand ausgehen, damit die anderen Kanäle beim Wechsel aus dem Profi-Modus bleiben.
         levels = list(self.shown_levels)
         levels[self.product.channels.index(channel)] = protocol.clamp(value)
-        await self.async_set_levels(tuple(levels))  # type: ignore[arg-type]
+        await self.async_set_levels(tuple(levels))
 
     async def async_set_power(self, on: bool) -> None:
         """Nur ein/aus. Einschalten bringt die zuletzt gewollte Mischung zurück – nie 100 % Weiß."""
         self._cancel_fade()
+        w = self.product.wire
         if not on:
             self.desired.power = False
             self._save()
-            await self._command([{KEY_POWER: False}], lambda s: s.power is False)
+            await self._command([{w.key_power: False}], lambda s: s.power is False)
             return
         if self.state.mode not in (None, MANUAL) and self.desired.mode != MANUAL:
             # Automatik/Profi: nur einschalten, das Programm der Lampe bestimmt die Farbe.
             self.desired.power = True
             self._save()
-            await self._command([{KEY_POWER: True}], lambda s: s.power is True)
+            await self._command([{w.key_power: True}], lambda s: s.power is True)
             return
         await self.async_set_levels(self.on_levels(), cancel_fade=False)
 
@@ -594,10 +608,11 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
         if not effect:
             await self.async_set_levels(self.desired.channels or self.on_levels(), cancel_fade=False)
             return
+        w = self.product.wire
         frames = self._manual_prefix()
         if not self.state.power:
-            frames.append({KEY_POWER: True})
-        frames.append({KEY_EFFECT: effect})
+            frames.append({w.key_power: True})
+        frames.append({w.key_effect: effect})
         self.desired.mode, self.desired.power, self.desired.effect = MANUAL, True, effect
         self._save()
         await self._command(frames, lambda s: s.effect == effect and s.power is True)
@@ -613,21 +628,22 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
                 translation_domain=DOMAIN, translation_key="bad_windows", translation_placeholders={"error": str(err)}
             ) from err
         wanted = protocol.decode_effect_schedule(blob)
-        await self._command([{KEY_EFFECT_SCHEDULE: blob}], lambda s: s.effect_windows == wanted)
+        await self._command([{self.product.wire.key_effect_schedule: blob}], lambda s: s.effect_windows == wanted)
         self.note(f"Zeitgesteuerte Effekte gespeichert: {len(windows)} Zeitfenster")
 
     # --- Profi-Programm (Tagesablauf in der Lampe, wie in der App) ----------------------------------------
 
     async def async_set_pro_program(self, points: list[ProPoint], activate: bool) -> None:
         """Bis zu 12 Stützpunkte schreiben; mit `activate` danach Modus „professional“ – die Lampe läuft selbst."""
+        w = self.product.wire
         try:
-            blob = protocol.pro_blob(points)
+            frame = w.encode_pro(points)
         except ProtocolError as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="bad_points", translation_placeholders={"error": str(err)}
             ) from err
-        wanted = protocol.decode_pro(blob)
-        await self._command([{KEY_PRO: blob}], lambda s: s.pro == wanted)
+        wanted = w.decode_pro(frame)
+        await self._command([frame], lambda s: s.pro == wanted)
         self.note(f"Profi-Programm gespeichert: {len(points)} Stützpunkte")
         if activate:
             await self.async_set_mode(PROFESSIONAL)
@@ -636,12 +652,12 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
 
     @property
     def profiles(self) -> list[profile_store.Profile]:
-        return profile_store.load(self.config_entry.options)
+        return profile_store.load(self.config_entry.options, len(self.product.channels))
 
     def active_profile(self) -> str | None:
         """Saved profile that is running: mode professional and its points match the program in the lamp."""
         # The last raw value, not `state.pro`: that keeps the previous program when the new one is unreadable.
-        points = protocol.decode_pro(self.state.raw.get(KEY_PRO))
+        points = self.product.wire.decode_pro(self.state.raw)
         if self.state.mode != PROFESSIONAL or not points:
             return None
         current = profile_store.normalize(points)
@@ -669,14 +685,15 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
             ) from err
         self._success()
         self.async_set_updated_data(self.state)
-        # Only this answer counts: `state` keeps the previous program if key 13 is missing or unreadable.
-        points = protocol.decode_pro(fresh.get(KEY_PRO))
+        # Only this answer counts: `state` keeps the previous program if the pro keys are missing or unreadable.
+        w = self.product.wire
+        points = w.decode_pro(fresh)
         if points is None:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="pro_unreadable")
         if not points:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="no_pro_program")
         try:
-            protocol.pro_blob(list(points))  # must be writable again (e.g. no time twice)
+            w.encode_pro(list(points))  # must be writable again (e.g. no time twice)
         except ProtocolError as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="bad_points", translation_placeholders={"error": str(err)}
@@ -703,7 +720,9 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
             self.config_entry,
             options={
                 **self.config_entry.options,
-                CONF_PROFILES: profile_store.dump([*saved, profile], self.config_entry.options),
+                CONF_PROFILES: profile_store.dump(
+                    [*saved, profile], self.config_entry.options, len(self.product.channels)
+                ),
             },
         )
         self.note(f"Profil „{name}“ gespeichert: {len(profile.points)} Stützpunkte")
@@ -728,9 +747,9 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
         if state is None or self.weather_fx == WEATHER_FX_OFF:
             return 0
         if state.state in STORM_STATES:
-            return protocol.EFFECTS["lightning"]
+            return self.product.effects["lightning"]
         if self.weather_fx == WEATHER_FX_ALL and state.state in CLOUD_STATES:
-            return protocol.EFFECTS["partly_cloudy"]
+            return self.product.effects["partly_cloudy"]
         return 0
 
     @callback
@@ -773,7 +792,7 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
             or until.tzinfo is None
             or not isinstance(effect, int)
             or isinstance(effect, bool)
-            or effect not in protocol.EFFECT_NAMES
+            or effect not in self.product.effect_names
         ):
             return
         now = dt_util.utcnow()
@@ -798,7 +817,7 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
                 self._save()
             _LOGGER.warning("%s: Wetter-Effekt nicht gestartet: %s", self.name, err)
             return
-        self.note(f"Wetter-Effekt {protocol.EFFECT_NAMES.get(effect)} für {self.weather_fx_minutes} Minuten")
+        self.note(f"Wetter-Effekt {self.product.effect_names.get(effect)} für {self.weather_fx_minutes} Minuten")
         assert self._fx_until is not None
         delay = max(0.0, (self._fx_until - dt_util.utcnow()).total_seconds())
         self._fx_cancel = async_call_later(self.hass, delay, self._weather_end)
@@ -825,13 +844,16 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
         self._cancel_fade()
         self.desired.mode = mode
         self._save()
-        await self._command([{KEY_MODE: MODE_CODE[mode]}], lambda s: s.mode == mode)
+        await self._command([{self.product.wire.key_mode: MODE_CODE[mode]}], lambda s: s.mode == mode)
 
     async def async_identify(self) -> None:
-        await self._packet(protocol.command({protocol.KEY_FIND: "find"}))
+        w = self.product.wire
+        await self._packet(w.encode_command({w.key_find: "find"}))
 
     async def async_sync_clock(self) -> None:
-        await self._packet(protocol.clock_packet(dt_util.now()))
+        now = dt_util.now()
+        for packet in self.product.wire.clock_packets(now):
+            await self._packet(packet)
         self.clock_synced = dt_util.utcnow()
 
     async def async_reconnect(self) -> None:
@@ -870,7 +892,7 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
     async def async_fade(self, target: Levels, seconds: float | None) -> None:
         """Weich überblenden: Schritte höchstens alle 2 s, der erste sofort (Fehler gehen an den Aufrufer)."""
         self._cancel_fade()
-        start = self.shown_levels if self.state.power else OFF_LEVELS
+        start = self.shown_levels if self.state.power else self.product.off_levels
         largest = max(abs(t - c) for t, c in zip(target, start, strict=True))
         if not seconds or seconds < FADE_MIN_GAP or largest <= 1:
             await self.async_set_levels(target, cancel_fade=False)
@@ -918,12 +940,14 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
             "mode": s.mode,
             "auto": s.auto.as_dict(self.product.channels) if s.auto else None,
             "professional": [p.as_dict(self.product.channels) for p in s.pro] if s.pro is not None else None,
-            "timed_effects": [w.as_dict() for w in s.effect_windows] if s.effect_windows is not None else None,
+            "timed_effects": [w.as_dict(self.product.effect_names) for w in s.effect_windows]
+            if s.effect_windows is not None
+            else None,
         }
 
 
 def _mix(a: Levels, b: Levels, f: float) -> Levels:
-    return tuple(round(x + (y - x) * f) for x, y in zip(a, b, strict=True))  # type: ignore[return-value]
+    return tuple(round(x + (y - x) * f) for x, y in zip(a, b, strict=True))
 
 
 __all__ = ["KEY_CHANNELS", "Desired", "FluvalCoordinator"]

@@ -16,6 +16,9 @@ set_channels:
     cold_white: *pct
     pure_white: *pct
     warm_white: *pct
+    red: *pct
+    green: *pct
+    white: *pct
     transition:
       selector:
         number:

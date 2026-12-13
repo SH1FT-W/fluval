@@ -235,6 +235,8 @@ def fast():
     with (
         patch("custom_components.fluvalble.ble.COMMAND_GAP", 0),
         patch("custom_components.fluvalble.ble.CHUNK_GAP", 0),
+        patch("custom_components.fluvalble.ble.FACEBD_POST_WRITE_DELAY", 0),
+        patch("custom_components.fluvalble.ble.FACEBD_POLL_STEP", 0.01),
         patch("custom_components.fluvalble.ble.STATUS_TIMEOUT", 0.05),
         patch("custom_components.fluvalble.ble.CONFIRM_RETRY_TIMEOUT", 0.05),
     ):

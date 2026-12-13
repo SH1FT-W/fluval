@@ -16,7 +16,7 @@ import voluptuous as vol
 from .const import CONF_KEEP_CONNECTED, DOMAIN, WEEKDAYS
 from .coordinator import FluvalCoordinator
 from .products import ALL_CHANNELS
-from .protocol import EFFECTS
+from .protocol import ALL_EFFECTS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -72,7 +72,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                         {
                             vol.Required("start"): _minutes,
                             vol.Required("end"): _minutes,
-                            vol.Required("effect"): vol.In(list(EFFECTS)),
+                            vol.Required("effect"): vol.In(list(ALL_EFFECTS)),
                             vol.Optional("weekdays"): vol.All(cv.ensure_list, [vol.In(list(WEEKDAYS))]),
                             vol.Optional("enabled", default=True): cv.boolean,
                         }
