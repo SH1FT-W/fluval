@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **New:** AquaSky 3.0 LED (product 532, FACEBD service) with four RGBW channels and 11 effects. Thanks to
+  @jeremy-loffredo (#1).
+- **New for the AquaSky 3.0:** colour presets (8 built in, the lamp's own P1 to P4, up to 20 of your own), an effect
+  select and the action `fluvalble.set_auto_program` (#2).
+- **New for all models:** the action `fluvalble.save_profile` saves the lamp's professional program under a name of
+  your choice (#2).
+
 ## 26.12.1 – 03.12.2026
 
 - **Fix:** in mode `professional`, light commands started from the old manual mix instead of what the light shows.

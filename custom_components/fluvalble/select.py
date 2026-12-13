@@ -43,7 +43,7 @@ class FluvalMode(FluvalEntity, SelectEntity):
 
 
 class FluvalEffect(FluvalEntity, SelectEntity):
-    """One-click native lamp effect selector (4 effects on Reef/Plant, 11 on AquaSky 3.0)."""
+    """One-click native lamp effect selector (AquaSky 3.0 only, 11 effects)."""
 
     _platform = "select"
 

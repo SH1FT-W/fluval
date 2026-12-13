@@ -1,9 +1,9 @@
 # Fluval – Projektregeln
 
 HA-Integration (`custom_components/fluvalble`, Domain `fluvalble`) für Fluval-Lampen der aktuellen Bluetooth-Generation
-(Dienst FFF0, CBOR, 5 Kanäle; Modelle in `products.py`). Entwickelt und geprüft an einer Reef Nano 4.0 (Produkt 547);
+(Dienst FFF0, CBOR, 5 Kanäle, sowie AquaSky 3.0 über Dienst FACEBD, 4 RGBW-Kanäle; Modelle in `products.py`). Entwickelt und geprüft an einer Reef Nano 4.0 (Produkt 547);
 die übrigen Modelle sind nach App-Daten umgesetzt, aber ohne Hardware geprüft. Nicht unterstützt: alte verschlüsselte
-Generation, AquaSky 3.0 (532, FACEBD), Roma & Shaker 2.0 (564, RGBW).
+Generation, Roma & Shaker 2.0 (564, RGBW).
 Nachfolger von MrMooreUK/fluvalble **mit gleicher Domain und gleichen unique_ids** – Einbau = Ordner tauschen,
 Entity-IDs, Verlauf, Gerät, Automationen und Skripte bleiben. Für 547 darf sich bei Erweiterungen nichts ändern
 (unique_ids, Entity-IDs, Kanalnamen, Verhalten). Übernommene Teile (Produkttabelle, Spektren, Farbumrechnung) in `NOTICE`.
@@ -18,6 +18,9 @@ Entity-IDs, Verlauf, Gerät, Automationen und Skripte bleiben. Für 547 darf sic
 ## Aufbau (`custom_components/fluvalble/`)
 - `protocol.py` rein: Rahmen, CBOR-Schlüssel, `FrameAssembler`. Quelle: FluvalConnect-APK
   (`eu/hagen/fluvalconnect/kxt/LightKxtKt.java`).
+- `WireProtocol` (`protocol.py`) trennt FFF0 (`SPP_PROTOCOL`) und FACEBD; die AquaSky 3.0 (532) stammt aus PR #1/#2 und
+  ist beim Beitragenden an einer echten Lampe (16641) geprüft, hier nur gegen die Attrappe.
+- `presets.py` gespeicherte Farb-Presets (Option `color_presets`), nur Modelle mit `supports_presets`.
 - `ble.py` Verbindung (eine Warteschlange, feste Zeitgrenzen, bevorzugter Proxy).
 - `coordinator.py` Abfrage, Verfügbarkeit, `desired` (Store) = was HA zuletzt wollte → wiederherstellen, Befehle mit
   Bestätigung.
