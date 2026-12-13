@@ -32,6 +32,7 @@ from .const import DOMAIN, WEEKDAYS
 from .entity import FluvalEntity
 from .protocol import (
     EFFECT_NONE,
+    AutoProgram,
     EffectWindow,
     Levels,
     ProPoint,
@@ -208,6 +209,45 @@ class FluvalLight(FluvalEntity, LightEntity):
             activate,
         )
 
+    async def async_set_auto_program(
+        self,
+        sunrise: int,
+        sunrise_ramp_min: int,
+        sunset: int,
+        sunset_ramp_min: int,
+        day: dict[str, int],
+        night: dict[str, int],
+        sleep: int | None = None,
+        activate: bool = True,
+    ) -> None:
+        """Dienst fluvalble.set_auto_program: Automatik-Programm (Sonnenauf-/untergang, Schlafenszeit) setzen."""
+        names = self.coordinator.product.channels
+        for bank in (day, night):
+            if unknown := sorted(set(bank) - set(names)):
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN,
+                    translation_key="unknown_channel",
+                    translation_placeholders={"channels": ", ".join(unknown), "valid": ", ".join(names)},
+                )
+        auto = AutoProgram(
+            sunrise=sunrise,
+            sunrise_ramp=sunrise_ramp_min,
+            sunset=sunset,
+            sunset_ramp=sunset_ramp_min,
+            sleep=sleep,
+            day=tuple(day.get(c, 0) for c in names),
+            night=tuple(night.get(c, 0) for c in names),
+        )
+        await self.coordinator.async_set_auto_program(auto, activate)
+
     async def async_get_programs(self) -> dict[str, Any]:
         """Dienst fluvalble.get_programs: Automatik-, Profi-Programm und zeitgesteuerte Effekte der Lampe."""
         return self.coordinator.programs()
+
+    async def async_save_profile(self, name: str | None = None) -> None:
+        """Dienst fluvalble.save_profile: aktuelles Profi-Programm der Lampe unter einem Namen speichern."""
+        await self.coordinator.async_save_profile(name=name)
+
+    async def async_save_preset(self, name: str) -> None:
+        """Dienst fluvalble.save_preset: aktuelle Kanalmischung als lokales Farb-Preset speichern."""
+        await self.coordinator.async_save_color_preset(name)

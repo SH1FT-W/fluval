@@ -81,8 +81,10 @@ The entry reloads when the options are saved. Once profiles exist, the options f
 | `number.<name>_pink`, `_blue`, `_cold_white`, `_pure_white`, `_warm_white` | Plant models, the same |
 | `number.<name>_red`, `_green`, `_blue`, `_white` | AquaSky 3.0: four RGBW channels, 0 to 100 %, plus 11 native weather/moon effects |
 | `select.<name>_mode` | `manual` (Home Assistant decides the colour), `automatic` or `professional` (the lamp's program) |
+| `select.<name>_effect` | AquaSky 3.0 only: one-click native lamp effects (`off` plus 11 effects) |
+| `select.<name>_preset` | AquaSky 3.0 only: built-in RGBW colour presets, onboard lamp presets (`Lamp P1`–`Lamp P4`), and up to 20 local custom presets (managed under **Settings > Devices & services > Fluval Aquarium LED > ⚙️ > Colour presets**) |
 | `select.<name>_profile` | Saved profiles. Picking one writes it into the lamp and switches to `professional`. Shows the one running. |
-| `button.<name>_save_profile` | Save the professional program the lamp holds right now as a new profile |
+| `button.<name>_save_profile` | Save the professional program the lamp holds right now as a new profile (or use `fluvalble.save_profile` with a custom `name`) |
 | `switch.<name>_hold_state` | Home Assistant restores what it last set (late echoes, the lamp's own scene after power-on or a power cut), at most once a minute |
 
 <details>
@@ -147,6 +149,50 @@ data:
     - { time: "10:00", pink: 22, cyan: 77, blue: 100, purple: 66, cold_white: 44 }
     - { time: "19:00", pink: 22, cyan: 77, blue: 100, purple: 66, cold_white: 44 }
     - { time: "21:00", blue: 5 }
+```
+
+</details>
+
+<details>
+<summary>Colour presets (AquaSky 3.0)</summary>
+
+On models that support RGBW colour presets (AquaSky 3.0), `select.<name>_preset` gives one-click manual lighting looks:
+
+- **8 built-in RGBW presets** (Balanced Community, Natural Daylight, Crisp White, Planted Growth, Deep Water / Cichlid, Warm Sunset, Evening Twilight, Blue Moonlight).
+- **Onboard lamp presets (`Lamp P1`–`Lamp P4`)** read directly from the lamp's hardware memory (keys `105–108`).
+- **Up to 20 custom local presets** stored in Home Assistant:
+  1. Dial in the colour mix you want using the RGBW light popup or the Red / Green / Blue / White sliders.
+  2. Open **Settings > Devices & services > Fluval Aquarium LED**, click the **⚙️ (Configure)** gear icon next to your lamp (in the integration's options dialog, not the *Configuration* card on the device page), and choose **Colour presets** to save, rename, or delete custom presets.
+  3. Or save directly via an action:
+
+```yaml
+action: fluvalble.save_preset
+target:
+  entity_id: light.aquasky_light
+data:
+  name: "Feeding Glow"
+```
+
+</details>
+
+<details>
+<summary>Automatic schedule with <code>fluvalble.set_auto_program</code> (AquaSky 3.0)</summary>
+
+Write sunrise, sunset, optional sleep time, and day/night channel levels directly into the Automatic schedule of AquaSky 3.0 (FACEBD) lamps:
+
+```yaml
+action: fluvalble.set_auto_program
+target:
+  entity_id: light.aquasky_light
+data:
+  sunrise: "07:30"
+  sunrise_ramp_min: 45
+  sunset: "19:30"
+  sunset_ramp_min: 30
+  sleep: "22:30"
+  day: { red: 35, green: 35, blue: 20, white: 80 }
+  night: { blue: 5 }
+  activate: true
 ```
 
 </details>

@@ -19,6 +19,7 @@ from typing import Any, Final
 from .protocol import (
     EFFECTS,
     FACEBD_EFFECTS,
+    FACEBD_KEY_PRESETS,
     FACEBD_PROTOCOL,
     OLD_EFFECT_NAMES,
     OLD_FACEBD_EFFECT_NAMES,
@@ -54,6 +55,17 @@ AQUASKY_XYZ: Final[XYZ] = (
 REEF_CHANNELS: Final = ("pink", "cyan", "blue", "purple", "cold_white")
 PLANT_CHANNELS: Final = ("pink", "blue", "cold_white", "pure_white", "warm_white")
 AQUASKY_CHANNELS: Final = ("red", "green", "blue", "white")
+# Curated manual RGBW presets (R, G, B, W in %) surfaced only on AquaSky 3.0 RGBW models.
+AQUASKY_PRESETS: Final[dict[str, Levels]] = {
+    "Balanced Community": (35, 35, 15, 30),
+    "Natural Daylight": (40, 30, 20, 50),
+    "Crisp White": (20, 20, 20, 100),
+    "Planted Growth": (80, 40, 30, 75),
+    "Deep Water / Cichlid": (15, 15, 65, 20),
+    "Warm Sunset": (85, 35, 10, 15),
+    "Evening Twilight": (25, 10, 40, 5),
+    "Blue Moonlight": (0, 0, 10, 0),
+}
 # Every channel name any supported model has (service schemas accept all of them).
 ALL_CHANNELS: Final = tuple(dict.fromkeys((*REEF_CHANNELS, *PLANT_CHANNELS, *AQUASKY_CHANNELS)))
 
@@ -70,6 +82,8 @@ class Product:
     effects: Mapping[str, int] = field(default_factory=lambda: EFFECTS)
     old_effect_names: Mapping[str, int] = field(default_factory=lambda: OLD_EFFECT_NAMES)
     rgbw: bool = False  # dedicated white channel for neutral RGB; chromatic requests fit R/G/B only
+    presets: Mapping[str, Levels] = field(default_factory=dict)
+    onboard_preset_keys: tuple[int, ...] = ()
 
     @property
     def blue(self) -> int:
@@ -82,6 +96,10 @@ class Product:
     @property
     def effect_names(self) -> dict[int, str]:
         return {code: name for name, code in self.effects.items()}
+
+    @property
+    def supports_presets(self) -> bool:
+        return bool(self.presets or self.onboard_preset_keys)
 
 
 def _reef(product_id: int, model: str) -> Product:
@@ -104,6 +122,8 @@ def _aquasky(product_id: int, model: str) -> Product:
         effects=FACEBD_EFFECTS,
         old_effect_names=OLD_FACEBD_EFFECT_NAMES,
         rgbw=True,
+        presets=AQUASKY_PRESETS,
+        onboard_preset_keys=FACEBD_KEY_PRESETS,
     )
 
 

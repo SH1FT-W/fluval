@@ -30,6 +30,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: FluvalC
             "channels": list(s.channels) if s.channels else None,
             "effect": s.effect,
             "firmware": s.firmware,
+            "presets": {f"P{slot}": list(levels) for slot, levels in sorted(s.presets.items())},
             "raw_keys": sorted(s.raw),
         },
         "programs": c.programs(),
