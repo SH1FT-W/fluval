@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 26.12.2 – 13.12.2026
+
 - **New:** AquaSky 3.0 LED (product 532, FACEBD service) with four RGBW channels and 11 effects. Thanks to
   @jeremy-loffredo (#1).
 - **New for the AquaSky 3.0:** colour presets (8 built in, the lamp's own P1 to P4, up to 20 of your own), an effect

@@ -15,7 +15,7 @@
 
 <br/>
 
-Your Fluval Reef or Plant 4.0 light in Home Assistant: **every channel as a slider, colours mixed from the real LED spectra, programs and effects written to the lamp.** Over Bluetooth, through a local adapter or ESPHome Bluetooth proxies, without cloud. Values always come from the lamp: without contact the entities are unavailable, never a guessed 0 %.
+Your Fluval Reef 4.0, Plant 4.0 or AquaSky 3.0 light in Home Assistant: **every channel as a slider, colours mixed from the real LED spectra, programs and effects written to the lamp.** Over Bluetooth, through a local adapter or ESPHome Bluetooth proxies, without cloud. Values always come from the lamp: without contact the entities are unavailable, never a guessed 0 %.
 
 The light allows **only one Bluetooth connection**, so the FluvalConnect app and Home Assistant take turns. Fluval succeeds [MrMooreUK/fluvalble](https://github.com/MrMooreUK/fluvalble) with **the same domain `fluvalble`** and the same unique IDs: entities, history and automations stay when you [switch](#switching), and only one of the two can be installed at a time.
 
@@ -33,11 +33,11 @@ The current Fluval CBOR Bluetooth generation: five-channel lights on the FFF0 se
 | Plant Nano 4.0 LED | 548 | FFF0 | Pink, Blue, Cold white, Pure white, Warm white | |
 | Plant PRO LED | 386 | FFF0 | Pink, Blue, Cold white, Pure white, Warm white | |
 | Siena 2.0 | 563 | FFF0 | Pink, Blue, Cold white, Pure white, Warm white | |
-| AquaSky 3.0 LED (e.g. 16641) | 532 | FACEBD | Red, Green, Blue, White | |
+| AquaSky 3.0 LED (e.g. 16641) | 532 | FACEBD | Red, Green, Blue, White | ✓ (by a contributor) |
 
 The untested lights are built from the FluvalConnect app data and tested against simulated lamps. Own one? Please [report](https://github.com/SH1FT-W/fluval/issues) whether it works, with the diagnostics file. Not supported: the older encrypted generation (Plant 3.0, Marine 3.0, AquaSky 2.0, Wing Nano, Vicenza, Venezia, Roma and others) and Roma & Shaker 2.0 (564); for those, use MrMooreUK/fluvalble instead.
 
-**New in 26.11:** save the lamp's professional program as named profiles and switch between them, and weather effects end properly after a restart. Every change is in the [changelog](CHANGELOG.md).
+**New in 26.12:** the AquaSky 3.0 is supported, with colour presets, 11 effects and its automatic schedule. Every change is in the [changelog](CHANGELOG.md).
 
 <a id="get-started"></a><a id="install"></a><a id="set-up"></a>
 ## Get started
