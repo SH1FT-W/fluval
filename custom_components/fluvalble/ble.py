@@ -272,15 +272,14 @@ class FluvalLink:
             self.services = sorted(str(s.uuid) for s in client.services)
             self.mtu = getattr(client, "mtu_size", None)
             if self._proto.framed:
-                char = _get_characteristic(client, protocol.WRITE_UUID)
-                notify = _get_characteristic(client, protocol.NOTIFY_UUID)
-                if char is None or notify is None:
+                char = client.services.get_characteristic(protocol.WRITE_UUID)
+                if char is None or client.services.get_characteristic(protocol.NOTIFY_UUID) is None:
                     raise ConnectFailed(f"Lampe hat den Fluval-Dienst FFF0 nicht (Dienste: {', '.join(self.services)})")
                 self._write_char = char
                 self._read_chars = []
                 self._response = "write-without-response" not in char.properties
                 async with asyncio.timeout(WRITE_TIMEOUT):
-                    await client.start_notify(notify.uuid, self._on_notify)
+                    await client.start_notify(protocol.NOTIFY_UUID, self._on_notify)
             else:
                 write_chars = _find_characteristics(client, protocol.FACEBD_WRITE_UUIDS, require_write=True)
                 notify_chars = _find_characteristics(client, protocol.FACEBD_NOTIFY_UUIDS, require_notify=True)

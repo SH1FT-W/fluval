@@ -7,10 +7,6 @@
       "connectable": true
     },
     {
-      "local_name": "AquaSky*",
-      "connectable": true
-    },
-    {
       "service_uuid": "facebd00-7261-6262-6974-696f74626c65",
       "connectable": true
     },
