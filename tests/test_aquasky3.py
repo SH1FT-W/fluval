@@ -377,7 +377,7 @@ async def aquasky(hass: HomeAssistant, facebd_lamp: FakeFacebdLamp):
     entry = aquasky_entry()
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     yield entry
     if entry.state.recoverable:
         await hass.config_entries.async_unload(entry.entry_id)
@@ -537,7 +537,7 @@ async def test_detect_aquasky_from_service_uuids_without_product_id(hass: HomeAs
     entry = aquasky_entry(product_id=None)
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert entry.runtime_data.product is PRODUCTS[532]
     await hass.config_entries.async_unload(entry.entry_id)
 
@@ -560,7 +560,7 @@ async def test_detect_aquasky_from_live_facebd_advertisement(
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert entry.runtime_data.product is PRODUCTS[532]
     await hass.config_entries.async_unload(entry.entry_id)
 
@@ -742,7 +742,7 @@ async def test_aquasky_weather_effects_use_facebd_codes(hass: HomeAssistant, fac
     entry = aquasky_entry(weather_entity="weather.home")
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     c = entry.runtime_data
     c.set_weather_fx(mode="storm_clouds", minutes=5)
     hass.states.async_set("weather.home", "lightning")
@@ -762,7 +762,7 @@ async def test_aquasky_split_status_uppercase_uuids_and_retry(hass: HomeAssistan
     entry = aquasky_entry()
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert hass.states.get("light.aquasky_light").state == STATE_ON
     # Simulate slow command response (late read → patient retry succeeds)
     facebd_lamp.notify_on_write = False
@@ -778,7 +778,7 @@ async def test_aquasky_turn_on_default_blue_and_fade_off(hass: HomeAssistant, fa
     entry = aquasky_entry()
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     await hass.services.async_call("light", "turn_on", {"entity_id": "light.aquasky_light"}, blocking=True)
     assert facebd_lamp.channels == [0, 0, 20, 0] and facebd_lamp.power is True
     await hass.services.async_call(
@@ -793,7 +793,7 @@ async def test_aquasky_missing_service_and_timeout(hass: HomeAssistant, facebd_l
     entry = aquasky_entry()
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert "FACEBD" in (entry.runtime_data.link.last_error or "")
     await hass.config_entries.async_unload(entry.entry_id)
 
@@ -802,7 +802,7 @@ async def test_aquasky_missing_service_and_timeout(hass: HomeAssistant, facebd_l
     entry2 = aquasky_entry()
     entry2.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry2.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     with pytest.raises(HomeAssistantError, match="did not answer"):
         await entry2.runtime_data.async_set_power(False)
     await hass.config_entries.async_unload(entry2.entry_id)
@@ -856,7 +856,7 @@ async def test_facebd_edge_cases(hass: HomeAssistant, facebd_lamp: FakeFacebdLam
     entry_no_pid = aquasky_entry(product_id=None, profiles=[{"name": "P1", "points": [[600, 10, 20, 30, 40]]}])
     entry_no_pid.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry_no_pid.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     result = await hass.config_entries.options.async_init(entry_no_pid.entry_id)
     assert result["type"] is FlowResultType.MENU
     await hass.config_entries.async_unload(entry_no_pid.entry_id)
@@ -1165,7 +1165,7 @@ async def test_aquasky_unreadable_presets_logged_on_start(hass: HomeAssistant, f
     entry = aquasky_entry(color_presets=[{"name": "Good", "levels": [1, 2, 3, 4]}, {"name": "Bad", "levels": [999]}])
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert [p.name for p in entry.runtime_data.color_presets] == ["Good"]
     assert any("1 ungültige Farb-Presets" in line for line in entry.runtime_data.stats.log)
     await hass.config_entries.async_unload(entry.entry_id)
