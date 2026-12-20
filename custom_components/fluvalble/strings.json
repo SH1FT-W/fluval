@@ -34,12 +34,12 @@
         "title": "Settings",
         "data": {
           "keep_connected": "Keep connected",
-          "weather_entity": "Weather for effects from weather",
+          "weather_entity": "Weather entity",
           "preferred_proxy": "Preferred proxy"
         },
         "data_description": {
           "keep_connected": "On: Home Assistant stays connected (fast, keeps the state). Off: connects only briefly, so the Fluval app can be used in between.",
-          "weather_entity": "On thunderstorms (and optionally clouds) the lamp briefly plays the matching effect and returns to its mix – at most once per hour, only while the light is on.",
+          "weather_entity": "Works together with the select \"Effects from weather\" on the device page (off by default). On thunderstorms (and, if chosen there, clouds) the lamp briefly plays the matching effect and returns to its mix, at most once per hour, only while the light is on.",
           "preferred_proxy": "First connection attempt goes through this Bluetooth proxy (signal in brackets, if it currently sees the lamp). If it does not see the lamp, has no free slot or fails, another one is used automatically; the preferred one is tried again after 30 minutes."
         }
       },

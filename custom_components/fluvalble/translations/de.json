@@ -34,12 +34,12 @@
         "title": "Einstellungen",
         "data": {
           "keep_connected": "Verbindung halten",
-          "weather_entity": "Wetter für „Effekte nach Wetter“",
+          "weather_entity": "Wetter-Entität",
           "preferred_proxy": "Bevorzugter Proxy"
         },
         "data_description": {
           "keep_connected": "An: Home Assistant bleibt verbunden (schnell, hält den Zustand). Aus: verbindet nur kurz, damit zwischendurch die Fluval-App geht.",
-          "weather_entity": "Bei Gewitter (und auf Wunsch bei Wolken) spielt die Lampe kurz den passenden Effekt und kehrt dann zur Mischung zurück – höchstens einmal pro Stunde, nur wenn das Licht an ist.",
+          "weather_entity": "Wirkt zusammen mit der Auswahl „Effekte nach Wetter“ auf der Geräteseite (ab Werk aus). Bei Gewitter (und, wenn dort gewählt, bei Wolken) spielt die Lampe kurz den passenden Effekt und kehrt dann zur Mischung zurück, höchstens einmal pro Stunde, nur wenn das Licht an ist.",
           "preferred_proxy": "Der erste Verbindungsversuch läuft über diesen Bluetooth-Proxy (in Klammern das Signal, falls er die Lampe gerade sieht). Sieht er sie nicht, hat er keinen freien Platz oder scheitert er, wird automatisch ein anderer genommen; der bevorzugte wird nach 30 Minuten wieder versucht."
         }
       },

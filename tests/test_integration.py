@@ -1094,3 +1094,27 @@ async def test_stored_weather_effect_out_of_range(hass: HomeAssistant, prod):
     c._resume_weather_effect({"effect": 1, "until": "9999-12-31T23:59:59+00:00"})
     assert c._fx_until <= dt_util.utcnow() + timedelta(minutes=c.weather_fx_minutes)
     c._fx_cancel()
+
+
+async def test_error_details_are_english(hass: HomeAssistant, registered, lamp: FakeLamp):
+    """The detail inside a translated error (and the attribute last_error) was German in every language."""
+    lamp.in_range = False
+    assert await hass.config_entries.async_setup(registered.entry_id)
+    await hass.async_block_till_done()
+    with pytest.raises(HomeAssistantError) as not_in_range:
+        await hass.data["entity_components"]["number"].get_entity(NUM["blue"]).async_set_native_value(10)
+    assert not_in_range.value.translation_placeholders == {"error": "no Bluetooth adapter or proxy sees the lamp"}
+    assert hass.states.get(REACH).attributes["last_error"] == "no Bluetooth adapter or proxy sees the lamp"
+    lamp.in_range = True
+    await registered.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    lamp.silent = True
+    with pytest.raises(HomeAssistantError) as silent:
+        await set_value(hass, "blue", 50)
+    assert silent.value.translation_placeholders == {"error": "the lamp did not report its state"}
+    lamp.silent = False
+    lamp.ignore = 2
+    with pytest.raises(HomeAssistantError) as refused:
+        await set_value(hass, "blue", 60)
+    assert refused.value.translation_key == "not_confirmed"
+    assert refused.value.translation_placeholders == {"state": f"manual on {'/'.join(map(str, lamp.channels))}"}

@@ -34,12 +34,12 @@
         "title": "Paramètres",
         "data": {
           "keep_connected": "Rester connecté",
-          "weather_entity": "Météo pour les effets selon la météo",
+          "weather_entity": "Entité météo",
           "preferred_proxy": "Proxy préféré"
         },
         "data_description": {
           "keep_connected": "Activé : Home Assistant reste connecté (rapide, garde l'état). Désactivé : se connecte seulement brièvement, pour que l'application Fluval reste utilisable entre deux connexions.",
-          "weather_entity": "En cas d'orage (et, si vous le souhaitez, de nuages), la lampe joue brièvement l'effet correspondant puis revient à son mélange de couleurs, au plus une fois par heure et seulement si la lumière est allumée.",
+          "weather_entity": "Fonctionne avec la liste « Effets selon la météo » de la page de l'appareil (désactivée par défaut). En cas d'orage (et, si choisi là, de nuages), la lampe joue brièvement l'effet correspondant puis revient à son mélange de couleurs, au plus une fois par heure et seulement si la lumière est allumée.",
           "preferred_proxy": "La première tentative de connexion passe par ce proxy Bluetooth (entre parenthèses, le signal s'il voit la lampe en ce moment). S'il ne voit pas la lampe, n'a plus d'emplacement libre ou échoue, un autre est utilisé automatiquement ; le proxy préféré est réessayé après 30 minutes."
         }
       },

@@ -34,12 +34,12 @@
         "title": "Ajustes",
         "data": {
           "keep_connected": "Mantener conectada",
-          "weather_entity": "Tiempo para los efectos según el tiempo",
+          "weather_entity": "Entidad del tiempo",
           "preferred_proxy": "Proxy preferido"
         },
         "data_description": {
           "keep_connected": "Activado: Home Assistant permanece conectado (rápido, conserva el estado). Desactivado: solo se conecta brevemente, para que entretanto puedas usar la app Fluval.",
-          "weather_entity": "Con tormenta (y, si quieres, con nubes) la lámpara reproduce brevemente el efecto correspondiente y luego vuelve a su mezcla, como mucho una vez por hora y solo si la luz está encendida.",
+          "weather_entity": "Funciona junto con la selección «Efectos según el tiempo» de la página del dispositivo (desactivada de fábrica). Con tormenta (y, si lo eliges allí, con nubes) la lámpara reproduce brevemente el efecto correspondiente y luego vuelve a su mezcla, como mucho una vez por hora y solo si la luz está encendida.",
           "preferred_proxy": "El primer intento de conexión pasa por este proxy Bluetooth (entre paréntesis, la señal si ahora ve la lámpara). Si no ve la lámpara, no tiene ningún hueco libre o falla, se usa otro automáticamente; el preferido se vuelve a probar al cabo de 30 minutos."
         }
       },

@@ -494,11 +494,12 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
         self.async_set_updated_data(self.state)
 
     def _describe(self, s: LampState) -> str:
-        parts = [s.mode or "?", "an" if s.power else "aus"]
+        # English: also shown inside the translated error "not_confirmed".
+        parts = [s.mode or "?", "on" if s.power else "off"]
         if s.channels:
             parts.append("/".join(str(v) for v in s.channels))
         if s.effect:
-            parts.append(f"Effekt {self.product.effect_names.get(s.effect, s.effect)}")
+            parts.append(f"effect {self.product.effect_names.get(s.effect, s.effect)}")
         return " ".join(parts)
 
     def _describe_desired(self) -> str:

@@ -206,15 +206,15 @@ class FluvalLink:
                 await self._lock.acquire()
         except TimeoutError as err:
             self.stats["timeouts"] += 1
-            self._failed("Zeitüberschreitung in der Warteschlange")
-            raise NoAnswer("Zeitüberschreitung") from err
+            self._failed("timed out waiting for the previous command")
+            raise NoAnswer("timed out") from err
         try:
             if self._stopped:
-                raise FluvalError("gestoppt")
+                raise FluvalError("stopped")
             if not self.connected:
                 await self._connect()  # ohne äußere Zeitgrenze, siehe Modulbeschreibung
                 if self._stopped:  # stop() ran while connecting (it cannot wait for the lock)
-                    raise FluvalError("gestoppt")
+                    raise FluvalError("stopped")
             async with asyncio.timeout(OPERATION_TIMEOUT):
                 return await job()
         except FluvalError as err:
@@ -223,9 +223,9 @@ class FluvalLink:
         except TimeoutError as err:  # vor BLE_ERRORS: TimeoutError ist ein OSError
             # Etwas hing (Proxy, Lampe). Verbindung verwerfen, damit der nächste Versuch frisch anfängt.
             self.stats["timeouts"] += 1
-            self._failed("Zeitüberschreitung")
+            self._failed("timed out")
             await self._drop()
-            raise NoAnswer("Zeitüberschreitung") from err
+            raise NoAnswer("timed out") from err
         except BLE_ERRORS as err:
             self._failed(f"{type(err).__name__}: {err}")
             await self._drop()
@@ -247,7 +247,7 @@ class FluvalLink:
     async def _connect(self) -> None:
         device = self._device()
         if device is None:
-            raise NotInRange("Lampe von keinem Bluetooth-Proxy erreichbar")
+            raise NotInRange("no Bluetooth adapter or proxy sees the lamp")
         self._assembler.reset()
         use_preferred = self.preferred_allowed
         try:
@@ -263,7 +263,7 @@ class FluvalLink:
         except (*BLE_ERRORS, TimeoutError) as err:
             if use_preferred:
                 self._skip_preferred()
-            raise ConnectFailed(f"Verbinden gescheitert: {type(err).__name__}: {err}") from err
+            raise ConnectFailed(f"connecting failed: {type(err).__name__}: {err}") from err
         self._client = client
         self.source_id = _source_id(client, device)
         if use_preferred and self.source_id != self.preferred:
@@ -274,7 +274,7 @@ class FluvalLink:
             if self._proto.framed:
                 char = client.services.get_characteristic(protocol.WRITE_UUID)
                 if char is None or client.services.get_characteristic(protocol.NOTIFY_UUID) is None:
-                    raise ConnectFailed(f"Lampe hat den Fluval-Dienst FFF0 nicht (Dienste: {', '.join(self.services)})")
+                    raise ConnectFailed(f"the lamp has no Fluval service FFF0 (services: {', '.join(self.services)})")
                 self._write_char = char
                 self._read_chars = []
                 self._response = "write-without-response" not in char.properties
@@ -285,9 +285,7 @@ class FluvalLink:
                 notify_chars = _find_characteristics(client, protocol.FACEBD_NOTIFY_UUIDS, require_notify=True)
                 read_chars = _find_characteristics(client, protocol.FACEBD_READ_UUIDS, require_read=True)
                 if not write_chars or (not notify_chars and not read_chars):
-                    raise ConnectFailed(
-                        f"Lampe hat den Fluval-Dienst FACEBD nicht (Dienste: {', '.join(self.services)})"
-                    )
+                    raise ConnectFailed(f"the lamp has no Fluval service FACEBD (services: {', '.join(self.services)})")
                 self._write_char = write_chars[0]
                 self._read_chars = read_chars
                 self._response = "write-without-response" not in self._write_char.properties
@@ -311,7 +309,7 @@ class FluvalLink:
     async def _write(self, packet: bytes) -> None:
         client, char = self._client, self._write_char
         if client is None or char is None or not client.is_connected:
-            raise ConnectFailed("nicht verbunden")
+            raise ConnectFailed("not connected")
         wait = self._last_write + COMMAND_GAP - time.monotonic()
         if wait > 0:
             await asyncio.sleep(wait)
@@ -334,13 +332,13 @@ class FluvalLink:
             async with asyncio.timeout(CONFIRM_RETRY_TIMEOUT if patient else STATUS_TIMEOUT):
                 await self._full.wait()
         except TimeoutError as err:
-            raise NoAnswer("Lampe meldet ihren Zustand nicht") from err
+            raise NoAnswer("the lamp did not report its state") from err
         return self._last_full or {}
 
     async def _facebd_status(self, *, reset: bool, patient: bool = False, wait_first: bool = False) -> dict[Any, Any]:
         client = self._client
         if client is None or not client.is_connected:
-            raise ConnectFailed("nicht verbunden")
+            raise ConnectFailed("not connected")
         if reset:
             self._full.clear()
             self._last_full = None
@@ -372,7 +370,7 @@ class FluvalLink:
                 if self._expected_values is not None and self._accumulated:
                     # Lamp answered with a different value (refused or still stale): let coordinator retry/report.
                     return dict(self._accumulated)
-                raise NoAnswer("Lampe meldet ihren Zustand nicht")
+                raise NoAnswer("the lamp did not report its state")
             step = min(remaining, FACEBD_POLL_STEP) if self._read_chars else remaining
             with contextlib.suppress(TimeoutError):
                 async with asyncio.timeout(max(step, 0.001)):

@@ -49,9 +49,9 @@ Before you start, you need Bluetooth in range of the light: a local adapter or E
 1. **Install it.** Search for **Fluval** under **Settings > Marketplace** (called HACS before Home Assistant 2026.11), download it and restart Home Assistant.
 2. **Add the light.** It usually shows up under **Settings > Devices & services > Discovered**. If not, choose **Add integration > Fluval Aquarium LED** and pick the light.
 3. **Choose how to connect** under **three dots > Configure**. **Keep connected** (on by default) stays connected, is fast and holds the state; off, Home Assistant connects only briefly (every 5 minutes and for commands), so the app gets a turn. A **preferred proxy** is tried first; if it fails, another one is used and the preferred one again after 30 minutes.
-4. **Weather, if you like.** In the same options, pick a weather entity for effects from weather.
+4. **Weather, if you like.** In the same options, pick a weather entity, then set **Effects from weather** on the device page to *Thunderstorm only* or *Thunderstorm + clouds* (it starts as *Off*).
 
-The entry reloads when the options are saved. Once profiles exist, the options first ask whether to change settings or rename or delete a profile.
+The entry reloads when the options are saved. On the AquaSky 3.0, or once profiles exist, the options first show a menu: settings, colour presets (AquaSky 3.0) or rename or delete a profile.
 
 <details>
 <summary>Install by hand</summary>

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Fix:** connection errors showed a German detail in every language, for example "The Fluval lamp did not answer:
+  Zeitüberschreitung". The detail in error messages, in the Repairs notice and in the attribute `last_error` of the
+  reachable sensor is English now, and "The lamp did not accept the command" names the lamp's state in English
+  ("manual on 22/77/100/66/44").
+- Options: the weather field is now called "Weather entity" and says that it only works together with the select
+  "Effects from weather" on the device page, which starts as off. README and project page say the same.
+
 ## 26.12.4 – 20.12.2026
 
 - **New:** French, Dutch and Spanish translations.

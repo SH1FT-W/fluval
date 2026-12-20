@@ -34,12 +34,12 @@
         "title": "Instellingen",
         "data": {
           "keep_connected": "Verbonden blijven",
-          "weather_entity": "Weer voor effecten op basis van het weer",
+          "weather_entity": "Weerentiteit",
           "preferred_proxy": "Voorkeursproxy"
         },
         "data_description": {
           "keep_connected": "Aan: Home Assistant blijft verbonden (snel, houdt de status vast). Uit: maakt maar kort verbinding, zodat je tussendoor de Fluval-app kunt gebruiken.",
-          "weather_entity": "Bij onweer (en desgewenst bij bewolking) speelt de lamp kort het passende effect en keert dan terug naar haar kleurmenging, hooguit één keer per uur en alleen als het licht aan is.",
+          "weather_entity": "Werkt samen met de keuzelijst \"Effecten op basis van het weer\" op de apparaatpagina (standaard uit). Bij onweer (en, als daar gekozen, bij bewolking) speelt de lamp kort het passende effect en keert dan terug naar haar kleurmenging, hooguit één keer per uur en alleen als het licht aan is.",
           "preferred_proxy": "De eerste verbindingspoging loopt via deze Bluetooth-proxy (tussen haakjes het signaal, als hij de lamp nu ziet). Ziet hij de lamp niet, heeft hij geen vrije plek of mislukt het, dan wordt automatisch een andere gebruikt; de voorkeursproxy wordt na 30 minuten opnieuw geprobeerd."
         }
       },
