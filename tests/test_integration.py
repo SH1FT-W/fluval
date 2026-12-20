@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import asyncio
 from datetime import timedelta
+import json
+from pathlib import Path
+import re
 from unittest.mock import patch
 
 from freezegun.api import FrozenDateTimeFactory
@@ -17,8 +20,12 @@ from pytest_homeassistant_custom_component.common import async_fire_time_changed
 from custom_components.fluvalble.ble import FluvalError, NotInRange
 from custom_components.fluvalble.const import DOMAIN, POLL_MAX
 from custom_components.fluvalble.diagnostics import async_get_config_entry_diagnostics
+from custom_components.fluvalble.protocol import EffectWindow
 
 from .conftest import ENTRY_ID, MAC, UID, FakeLamp, old_entry
+
+ROOT = Path(__file__).parent.parent
+TRANSLATIONS = ROOT / "custom_components/fluvalble/translations"
 
 P = "aquarium_fluval_reef_nano_4_0_led"
 LIGHT = f"light.{P}_light"
@@ -828,6 +835,33 @@ async def test_pro_program_error_is_english(hass: HomeAssistant, prod, lamp):
             {"entity_id": LIGHT, "points": [{"time": "09:00"}, {"time": "09:00", "blue": 10}]},
             blocking=True,
         )
+
+
+async def test_program_errors_have_own_translation_keys(hass: HomeAssistant, prod, lamp):
+    """Rejected programs use a translation key per reason instead of an English detail in a translated message."""
+    with pytest.raises(HomeAssistantError) as twice:
+        await hass.services.async_call(
+            DOMAIN,
+            "set_pro_program",
+            {"entity_id": LIGHT, "points": [{"time": "09:00"}, {"time": "09:00", "blue": 10}]},
+            blocking=True,
+        )
+    assert twice.value.translation_key == "pro_time_twice"
+    assert not twice.value.translation_placeholders
+    with pytest.raises(HomeAssistantError) as too_many:
+        await prod.runtime_data.async_set_timed_effects([EffectWindow(0, 60, 1, tuple(range(7)))] * 8)
+    assert too_many.value.translation_key == "too_many_windows"
+    assert too_many.value.translation_placeholders == {"max": "7"}
+
+
+def test_every_protocol_error_reason_is_translated():
+    """Each reason a ProtocolError can carry must exist as an exception message in every language."""
+    source = (ROOT / "custom_components/fluvalble/protocol.py").read_text(encoding="utf-8")
+    reasons = set(re.findall(r'raise ProtocolError\(\s*f?"[^"]*",\s*"(\w+)"', source))
+    assert {"pro_time_twice", "too_many_windows", "auto_bad_ramp", "auto_program_not_supported"} <= reasons
+    for path in [ROOT / "custom_components/fluvalble/strings.json", *TRANSLATIONS.glob("*.json")]:
+        exceptions = json.loads(path.read_text(encoding="utf-8"))["exceptions"]
+        assert reasons <= set(exceptions), path.name
 
 
 async def test_late_confirmation_after_program(hass: HomeAssistant, prod, lamp):

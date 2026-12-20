@@ -1,0 +1,518 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "bluetooth_confirm": {
+        "title": "Fluval encontrada",
+        "description": "¿Configurar {name}?"
+      },
+      "user": {
+        "title": "Elegir lámpara",
+        "description": "Lámparas Fluval compatibles que Home Assistant ve ahora mismo por Bluetooth.",
+        "data": {
+          "mac": "Lámpara"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Esta lámpara ya está configurada.",
+      "no_devices_found": "No se ha encontrado ninguna lámpara Fluval compatible. Cierra la app Fluval (la lámpara solo admite una conexión) y vuelve a intentarlo.",
+      "not_supported": "Esta lámpara Fluval no es compatible (solo la generación Bluetooth actual, consulta el README)."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opciones",
+        "menu_options": {
+          "settings": "Ajustes",
+          "presets_menu": "Ajustes de color predefinidos",
+          "profiles": "Renombrar o eliminar un perfil"
+        }
+      },
+      "settings": {
+        "title": "Ajustes",
+        "data": {
+          "keep_connected": "Mantener conectada",
+          "weather_entity": "Tiempo para los efectos según el tiempo",
+          "preferred_proxy": "Proxy preferido"
+        },
+        "data_description": {
+          "keep_connected": "Activado: Home Assistant permanece conectado (rápido, conserva el estado). Desactivado: solo se conecta brevemente, para que entretanto puedas usar la app Fluval.",
+          "weather_entity": "Con tormenta (y, si quieres, con nubes) la lámpara reproduce brevemente el efecto correspondiente y luego vuelve a su mezcla, como mucho una vez por hora y solo si la luz está encendida.",
+          "preferred_proxy": "El primer intento de conexión pasa por este proxy Bluetooth (entre paréntesis, la señal si ahora ve la lámpara). Si no ve la lámpara, no tiene ningún hueco libre o falla, se usa otro automáticamente; el preferido se vuelve a probar al cabo de 30 minutos."
+        }
+      },
+      "presets_menu": {
+        "title": "Ajustes de color predefinidos",
+        "menu_options": {
+          "save_preset": "Guardar los colores actuales como predefinido",
+          "presets": "Renombrar o eliminar un predefinido propio"
+        }
+      },
+      "save_preset": {
+        "title": "Guardar ajuste de color predefinido",
+        "description": "Guarda la mezcla de canales actual de la lámpara ({levels} %) como predefinido seleccionable en Home Assistant.",
+        "data": {
+          "name": "Nombre del predefinido"
+        }
+      },
+      "presets": {
+        "title": "Ajustes de color propios",
+        "description": "Los predefinidos RGBW integrados y los de la lámpara (P1 a P4) son fijos; elige un predefinido propio para renombrarlo o eliminarlo.",
+        "data": {
+          "color_presets": "Predefinido"
+        }
+      },
+      "preset": {
+        "title": "Predefinido {name}",
+        "description": "Canales (%): {levels}",
+        "data": {
+          "name": "Nombre",
+          "delete": "Eliminar predefinido"
+        }
+      },
+      "profiles": {
+        "title": "Perfiles",
+        "description": "Los perfiles son programas profesionales guardados. Los nuevos vienen de la lámpara: elige un perfil en la app Fluval y pulsa el botón \"Guardar programa como perfil\".",
+        "data": {
+          "profiles": "Perfil"
+        }
+      },
+      "profile": {
+        "title": "Perfil {name}",
+        "description": "Puntos (hora, canales en %): {points}",
+        "data": {
+          "name": "Nombre",
+          "delete": "Eliminar perfil"
+        }
+      }
+    },
+    "error": {
+      "name_empty": "Introduce un nombre.",
+      "name_taken": "Otro perfil ya tiene este nombre.",
+      "name_too_long": "El nombre puede tener como máximo 100 caracteres.",
+      "preset_name_taken": "Ya existe un ajuste de color predefinido con este nombre.",
+      "too_many_presets": "Se pueden guardar como máximo 20 ajustes de color propios. Elimina uno primero.",
+      "no_lamp_state": "La lámpara aún no ha comunicado su estado actual."
+    },
+    "abort": {
+      "profile_gone": "El perfil ya no existe. Vuelve a abrir las opciones.",
+      "preset_gone": "El ajuste de color predefinido ya no existe. Vuelve a abrir las opciones."
+    }
+  },
+  "entity": {
+    "light": {
+      "light": {
+        "name": "Luz",
+        "state_attributes": {
+          "channels": {
+            "name": "Canales"
+          },
+          "effect": {
+            "state": {
+              "off": "Apagado",
+              "thunderstorm": "Tormenta",
+              "lightning": "Relámpagos",
+              "sun_and_lightning": "Sol y relámpagos",
+              "colour_cycle": "Ciclo de colores",
+              "mostly_sunny": "Mayormente soleado",
+              "partly_sunny": "Parcialmente soleado",
+              "partly_cloudy": "Parcialmente nublado",
+              "mostly_cloudy": "Mayormente nublado",
+              "full_moon": "Luna llena",
+              "half_moon": "Media luna",
+              "crescent_moon": "Luna creciente"
+            }
+          }
+        }
+      }
+    },
+    "number": {
+      "pink": {
+        "name": "Rosa"
+      },
+      "cyan": {
+        "name": "Cian"
+      },
+      "blue": {
+        "name": "Azul"
+      },
+      "purple": {
+        "name": "Morado"
+      },
+      "cold_white": {
+        "name": "Blanco frío"
+      },
+      "pure_white": {
+        "name": "Blanco puro"
+      },
+      "warm_white": {
+        "name": "Blanco cálido"
+      },
+      "red": {
+        "name": "Rojo"
+      },
+      "green": {
+        "name": "Verde"
+      },
+      "white": {
+        "name": "Blanco"
+      },
+      "weather_effect_minutes": {
+        "name": "Duración del efecto meteorológico"
+      }
+    },
+    "select": {
+      "mode": {
+        "name": "Modo",
+        "state": {
+          "manual": "Manual",
+          "automatic": "Automático",
+          "professional": "Profesional"
+        }
+      },
+      "effect": {
+        "name": "Efecto",
+        "state": {
+          "off": "Apagado",
+          "thunderstorm": "Tormenta",
+          "lightning": "Relámpagos",
+          "sun_and_lightning": "Sol y relámpagos",
+          "colour_cycle": "Ciclo de colores",
+          "mostly_sunny": "Mayormente soleado",
+          "partly_sunny": "Parcialmente soleado",
+          "partly_cloudy": "Parcialmente nublado",
+          "mostly_cloudy": "Mayormente nublado",
+          "full_moon": "Luna llena",
+          "half_moon": "Media luna",
+          "crescent_moon": "Luna creciente"
+        }
+      },
+      "preset": {
+        "name": "Predefinido"
+      },
+      "weather_effects": {
+        "name": "Efectos según el tiempo",
+        "state": {
+          "off": "Apagado",
+          "storm": "Solo tormenta",
+          "storm_clouds": "Tormenta + nubes"
+        }
+      },
+      "profile": {
+        "name": "Perfil"
+      }
+    },
+    "switch": {
+      "hold_state": {
+        "name": "Mantener estado"
+      }
+    },
+    "button": {
+      "sync_clock": {
+        "name": "Sincronizar reloj"
+      },
+      "reconnect": {
+        "name": "Reconectar"
+      },
+      "save_profile": {
+        "name": "Guardar programa como perfil"
+      }
+    },
+    "binary_sensor": {
+      "reachable": {
+        "name": "Accesible",
+        "state_attributes": {
+          "gatt_connected": {
+            "name": "Conectada"
+          },
+          "source": {
+            "name": "A través de"
+          },
+          "last_contact": {
+            "name": "Último contacto"
+          },
+          "last_error": {
+            "name": "Último error"
+          }
+        }
+      }
+    },
+    "sensor": {
+      "rssi": {
+        "name": "Intensidad de la señal"
+      },
+      "connected_since": {
+        "name": "Conectada desde"
+      },
+      "source": {
+        "name": "Origen"
+      },
+      "timed_effects": {
+        "name": "Efectos programados"
+      }
+    }
+  },
+  "services": {
+    "set_channels": {
+      "name": "Ajustar canales",
+      "description": "Ajusta los canales LED en % con una sola orden. Los canales no indicados se quedan como están. Todo a 0 apaga la lámpara, cualquier valor por encima de 0 la enciende.",
+      "fields": {
+        "pink": {
+          "name": "Rosa",
+          "description": "Canal rosa"
+        },
+        "cyan": {
+          "name": "Cian",
+          "description": "Canal cian"
+        },
+        "blue": {
+          "name": "Azul",
+          "description": "Canal azul"
+        },
+        "purple": {
+          "name": "Morado",
+          "description": "Canal morado"
+        },
+        "cold_white": {
+          "name": "Blanco frío",
+          "description": "Canal blanco frío"
+        },
+        "pure_white": {
+          "name": "Blanco puro",
+          "description": "Canal blanco puro (modelos Plant)"
+        },
+        "warm_white": {
+          "name": "Blanco cálido",
+          "description": "Canal blanco cálido (modelos Plant)"
+        },
+        "red": {
+          "name": "Rojo",
+          "description": "Canal rojo (AquaSky 3.0)"
+        },
+        "green": {
+          "name": "Verde",
+          "description": "Canal verde (AquaSky 3.0)"
+        },
+        "white": {
+          "name": "Blanco",
+          "description": "Canal blanco (AquaSky 3.0)"
+        },
+        "transition": {
+          "name": "Transición",
+          "description": "Fundido durante este número de segundos."
+        }
+      }
+    },
+    "get_programs": {
+      "name": "Leer programas",
+      "description": "Devuelve los programas automático y profesional y los efectos programados guardados en la lámpara."
+    },
+    "set_timed_effects": {
+      "name": "Ajustar efectos programados",
+      "description": "Como en la app: hasta 7 franjas horarias en las que la lámpara reproduce un efecto por sí sola. Lista vacía = borrar todo.",
+      "fields": {
+        "windows": {
+          "name": "Franjas horarias",
+          "description": "Lista de start, end (HH:MM), effect (un nombre de la lista de efectos de la luz, p. ej. crescent_moon), weekdays (mon…sun, vacío = todos), enabled."
+        }
+      }
+    },
+    "set_pro_program": {
+      "name": "Ajustar programa profesional",
+      "description": "Escribe en la lámpara un horario diario (hasta 12 puntos con hora y los canales del modelo) como programa profesional; la lámpara pasa de un punto a otro con un fundido y funciona sin Home Assistant.",
+      "fields": {
+        "points": {
+          "name": "Puntos",
+          "description": "Lista de hora (HH:MM) y los canales del modelo (0–100): Reef pink, cyan, blue, purple, cold_white; Plant pink, blue, cold_white, pure_white, warm_white; AquaSky 3.0 red, green, blue, white. Los canales que falten valen 0."
+        },
+        "activate": {
+          "name": "Cambiar a profesional",
+          "description": "Cambiar después el modo a profesional."
+        }
+      }
+    },
+    "set_auto_program": {
+      "name": "Ajustar programa automático",
+      "description": "Escribe el amanecer, el atardecer, la hora de dormir y los niveles de los canales de día y de noche en el programa automático de la lámpara (AquaSky 3.0 / modelos FACEBD).",
+      "fields": {
+        "sunrise": {
+          "name": "Amanecer",
+          "description": "Hora de inicio del amanecer (HH:MM)."
+        },
+        "sunrise_ramp_min": {
+          "name": "Duración del amanecer (minutos)",
+          "description": "Duración del fundido del amanecer en minutos (0–240)."
+        },
+        "sunset": {
+          "name": "Atardecer",
+          "description": "Hora de fin del atardecer (HH:MM)."
+        },
+        "sunset_ramp_min": {
+          "name": "Duración del atardecer (minutos)",
+          "description": "Duración del fundido del atardecer en minutos (0–240)."
+        },
+        "sleep": {
+          "name": "Hora de dormir",
+          "description": "Hora a la que la lámpara se apaga por la noche (HH:MM). Déjalo vacío para desactivar el modo noche."
+        },
+        "day": {
+          "name": "Canales de día",
+          "description": "Nombres de los canales del modelo con su nivel de día de 0 a 100 %."
+        },
+        "night": {
+          "name": "Canales de noche",
+          "description": "Nombres de los canales del modelo con su nivel de noche de 0 a 100 %."
+        },
+        "activate": {
+          "name": "Cambiar a automático",
+          "description": "Cambiar después el modo a automático."
+        }
+      }
+    },
+    "save_profile": {
+      "name": "Guardar programa como perfil",
+      "description": "Guarda el programa profesional que hay ahora en la lámpara con el nombre elegido (o un nombre automático si no se indica).",
+      "fields": {
+        "name": {
+          "name": "Nombre",
+          "description": "Nombre opcional del perfil guardado (hasta 100 caracteres)."
+        }
+      }
+    },
+    "save_preset": {
+      "name": "Guardar ajuste de color predefinido",
+      "description": "Guarda la mezcla de canales actual de la lámpara como ajuste de color predefinido local (solo en modelos que admiten ajustes de color predefinidos).",
+      "fields": {
+        "name": {
+          "name": "Nombre",
+          "description": "Nombre del ajuste de color guardado (hasta 100 caracteres)."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "command_failed": {
+      "message": "La orden de Fluval ha fallado: {error}"
+    },
+    "not_in_range": {
+      "message": "Ahora mismo ningún adaptador ni proxy Bluetooth llega a la lámpara Fluval ({error}). ¿Está conectada la app Fluval?"
+    },
+    "connect_failed": {
+      "message": "No se ha podido conectar con la lámpara Fluval: {error}"
+    },
+    "no_answer": {
+      "message": "La lámpara Fluval no ha respondido: {error}"
+    },
+    "not_confirmed": {
+      "message": "La lámpara Fluval no ha aceptado la orden, informa: {state}"
+    },
+    "unreachable": {
+      "message": "Lámpara Fluval no accesible: {error}"
+    },
+    "bad_windows": {
+      "message": "Franjas horarias no válidas: {error}"
+    },
+    "bad_points": {
+      "message": "Programa profesional no válido: {error}"
+    },
+    "unknown_channel": {
+      "message": "Esta lámpara no tiene el canal {channels}. Canales: {valid}."
+    },
+    "unknown_effect": {
+      "message": "Esta lámpara no admite el efecto {effect}. Efectos admitidos: {valid}."
+    },
+    "unknown_profile": {
+      "message": "No hay ningún perfil guardado con el nombre {name}."
+    },
+    "no_pro_program": {
+      "message": "La lámpara no tiene ningún programa profesional. Elige primero un perfil en la app Fluval."
+    },
+    "profile_exists": {
+      "message": "El programa profesional de la lámpara ya está guardado como perfil {name}."
+    },
+    "too_many_profiles": {
+      "message": "Se pueden guardar como máximo {max} perfiles. Elimina primero uno en las opciones."
+    },
+    "pro_unreadable": {
+      "message": "La lámpara no ha devuelto ningún programa profesional legible (falta o formato desconocido). Vuelve a intentarlo."
+    },
+    "profile_name_empty": {
+      "message": "Introduce un nombre de perfil."
+    },
+    "profile_name_too_long": {
+      "message": "El nombre puede tener como máximo {max} caracteres."
+    },
+    "profile_name_taken": {
+      "message": "Otro perfil ya se llama {name}."
+    },
+    "bad_auto": {
+      "message": "Programa automático no válido: {error}"
+    },
+    "auto_program_not_supported": {
+      "message": "El programa automático solo se puede ajustar en lámparas AquaSky 3.0 (FACEBD)."
+    },
+    "presets_not_supported": {
+      "message": "Este modelo de lámpara no admite ajustes de color predefinidos."
+    },
+    "unknown_preset": {
+      "message": "No hay ningún ajuste de color predefinido con el nombre {name}."
+    },
+    "preset_name_empty": {
+      "message": "Introduce un nombre para el predefinido."
+    },
+    "preset_name_taken": {
+      "message": "Ya existe un predefinido llamado {name}."
+    },
+    "too_many_presets": {
+      "message": "Se pueden guardar como máximo {max} ajustes de color propios. Elimina primero uno en las opciones."
+    },
+    "no_lamp_state": {
+      "message": "La lámpara aún no ha comunicado su estado actual."
+    },
+    "too_many_windows": {
+      "message": "Franjas horarias no válidas: se admiten como máximo {max} franjas."
+    },
+    "pro_point_count": {
+      "message": "Programa profesional no válido: necesita entre 1 y {max} puntos."
+    },
+    "pro_time_twice": {
+      "message": "Programa profesional no válido: cada hora solo puede aparecer una vez."
+    },
+    "pro_channel_count": {
+      "message": "Programa profesional no válido: cada punto necesita {count} canales."
+    },
+    "auto_bad_time": {
+      "message": "Programa automático no válido: el amanecer y el atardecer deben ser horas del día."
+    },
+    "auto_bad_ramp": {
+      "message": "Programa automático no válido: la duración de un fundido debe estar entre 0 y {max} minutos."
+    },
+    "auto_bad_sleep": {
+      "message": "Programa automático no válido: la hora de dormir debe ser una hora del día."
+    },
+    "auto_channel_count": {
+      "message": "Programa automático no válido: el día y la noche necesitan {count} canales cada uno."
+    }
+  },
+  "issues": {
+    "unreachable": {
+      "title": "{name} no accesible",
+      "description": "Home Assistant no tiene noticias de la lámpara desde hace {minutes} minutos (último error: {error}).\n\n- ¿Está abierta la app Fluval en un teléfono? La lámpara solo admite una conexión.\n- ¿Hay un proxy Bluetooth cerca de la lámpara en línea?\n- Pulsa **Reconectar** en la página del dispositivo.\n\nEl aviso desaparece solo en cuanto la lámpara vuelve a responder."
+    }
+  },
+  "selector": {
+    "preferred_proxy": {
+      "options": {
+        "auto": "Automático (mejor señal)",
+        "missing": "no visible ahora mismo"
+      }
+    },
+    "profile_name": {
+      "options": {
+        "default": "Perfil"
+      }
+    }
+  }
+}

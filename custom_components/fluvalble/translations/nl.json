@@ -1,0 +1,518 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "bluetooth_confirm": {
+        "title": "Fluval gevonden",
+        "description": "{name} instellen?"
+      },
+      "user": {
+        "title": "Lamp kiezen",
+        "description": "Ondersteunde Fluval-lampen die Home Assistant op dit moment via Bluetooth ziet.",
+        "data": {
+          "mac": "Lamp"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Deze lamp is al ingesteld.",
+      "no_devices_found": "Geen ondersteunde Fluval-lamp gevonden. Sluit de Fluval-app (de lamp staat maar één verbinding toe) en probeer het opnieuw.",
+      "not_supported": "Deze Fluval-lamp wordt niet ondersteund (alleen de huidige Bluetooth-generatie, zie README)."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opties",
+        "menu_options": {
+          "settings": "Instellingen",
+          "presets_menu": "Kleurvoorinstellingen",
+          "profiles": "Profiel hernoemen of verwijderen"
+        }
+      },
+      "settings": {
+        "title": "Instellingen",
+        "data": {
+          "keep_connected": "Verbonden blijven",
+          "weather_entity": "Weer voor effecten op basis van het weer",
+          "preferred_proxy": "Voorkeursproxy"
+        },
+        "data_description": {
+          "keep_connected": "Aan: Home Assistant blijft verbonden (snel, houdt de status vast). Uit: maakt maar kort verbinding, zodat je tussendoor de Fluval-app kunt gebruiken.",
+          "weather_entity": "Bij onweer (en desgewenst bij bewolking) speelt de lamp kort het passende effect en keert dan terug naar haar kleurmenging, hooguit één keer per uur en alleen als het licht aan is.",
+          "preferred_proxy": "De eerste verbindingspoging loopt via deze Bluetooth-proxy (tussen haakjes het signaal, als hij de lamp nu ziet). Ziet hij de lamp niet, heeft hij geen vrije plek of mislukt het, dan wordt automatisch een andere gebruikt; de voorkeursproxy wordt na 30 minuten opnieuw geprobeerd."
+        }
+      },
+      "presets_menu": {
+        "title": "Kleurvoorinstellingen",
+        "menu_options": {
+          "save_preset": "Huidige kleuren opslaan als voorinstelling",
+          "presets": "Eigen voorinstelling hernoemen of verwijderen"
+        }
+      },
+      "save_preset": {
+        "title": "Kleurvoorinstelling opslaan",
+        "description": "Slaat de huidige kanaalmenging van de lamp ({levels} %) op als selecteerbare voorinstelling in Home Assistant.",
+        "data": {
+          "name": "Naam van de voorinstelling"
+        }
+      },
+      "presets": {
+        "title": "Eigen kleurvoorinstellingen",
+        "description": "Ingebouwde RGBW-voorinstellingen en lampvoorinstellingen (P1 tot P4) liggen vast; kies een eigen voorinstelling om die te hernoemen of te verwijderen.",
+        "data": {
+          "color_presets": "Voorinstelling"
+        }
+      },
+      "preset": {
+        "title": "Voorinstelling {name}",
+        "description": "Kanalen (%): {levels}",
+        "data": {
+          "name": "Naam",
+          "delete": "Voorinstelling verwijderen"
+        }
+      },
+      "profiles": {
+        "title": "Profielen",
+        "description": "Profielen zijn opgeslagen professionele programma's. Nieuwe komen uit de lamp: kies een profiel in de Fluval-app en druk dan op de knop \"Programma opslaan als profiel\".",
+        "data": {
+          "profiles": "Profiel"
+        }
+      },
+      "profile": {
+        "title": "Profiel {name}",
+        "description": "Punten (tijd, kanalen in %): {points}",
+        "data": {
+          "name": "Naam",
+          "delete": "Profiel verwijderen"
+        }
+      }
+    },
+    "error": {
+      "name_empty": "Voer een naam in.",
+      "name_taken": "Een ander profiel heeft al deze naam.",
+      "name_too_long": "De naam mag hooguit 100 tekens lang zijn.",
+      "preset_name_taken": "Er bestaat al een kleurvoorinstelling met deze naam.",
+      "too_many_presets": "Er kunnen hooguit 20 eigen kleurvoorinstellingen worden opgeslagen. Verwijder er eerst een.",
+      "no_lamp_state": "De lamp heeft haar huidige status nog niet gemeld."
+    },
+    "abort": {
+      "profile_gone": "Het profiel bestaat niet meer. Open de opties opnieuw.",
+      "preset_gone": "De kleurvoorinstelling bestaat niet meer. Open de opties opnieuw."
+    }
+  },
+  "entity": {
+    "light": {
+      "light": {
+        "name": "Licht",
+        "state_attributes": {
+          "channels": {
+            "name": "Kanalen"
+          },
+          "effect": {
+            "state": {
+              "off": "Uit",
+              "thunderstorm": "Onweer",
+              "lightning": "Bliksem",
+              "sun_and_lightning": "Zon en bliksem",
+              "colour_cycle": "Kleurencyclus",
+              "mostly_sunny": "Overwegend zonnig",
+              "partly_sunny": "Gedeeltelijk zonnig",
+              "partly_cloudy": "Gedeeltelijk bewolkt",
+              "mostly_cloudy": "Overwegend bewolkt",
+              "full_moon": "Volle maan",
+              "half_moon": "Halve maan",
+              "crescent_moon": "Maansikkel"
+            }
+          }
+        }
+      }
+    },
+    "number": {
+      "pink": {
+        "name": "Roze"
+      },
+      "cyan": {
+        "name": "Cyaan"
+      },
+      "blue": {
+        "name": "Blauw"
+      },
+      "purple": {
+        "name": "Paars"
+      },
+      "cold_white": {
+        "name": "Koud wit"
+      },
+      "pure_white": {
+        "name": "Zuiver wit"
+      },
+      "warm_white": {
+        "name": "Warm wit"
+      },
+      "red": {
+        "name": "Rood"
+      },
+      "green": {
+        "name": "Groen"
+      },
+      "white": {
+        "name": "Wit"
+      },
+      "weather_effect_minutes": {
+        "name": "Duur weereffect"
+      }
+    },
+    "select": {
+      "mode": {
+        "name": "Modus",
+        "state": {
+          "manual": "Handmatig",
+          "automatic": "Automatisch",
+          "professional": "Professioneel"
+        }
+      },
+      "effect": {
+        "name": "Effect",
+        "state": {
+          "off": "Uit",
+          "thunderstorm": "Onweer",
+          "lightning": "Bliksem",
+          "sun_and_lightning": "Zon en bliksem",
+          "colour_cycle": "Kleurencyclus",
+          "mostly_sunny": "Overwegend zonnig",
+          "partly_sunny": "Gedeeltelijk zonnig",
+          "partly_cloudy": "Gedeeltelijk bewolkt",
+          "mostly_cloudy": "Overwegend bewolkt",
+          "full_moon": "Volle maan",
+          "half_moon": "Halve maan",
+          "crescent_moon": "Maansikkel"
+        }
+      },
+      "preset": {
+        "name": "Voorinstelling"
+      },
+      "weather_effects": {
+        "name": "Effecten op basis van het weer",
+        "state": {
+          "off": "Uit",
+          "storm": "Alleen onweer",
+          "storm_clouds": "Onweer + bewolking"
+        }
+      },
+      "profile": {
+        "name": "Profiel"
+      }
+    },
+    "switch": {
+      "hold_state": {
+        "name": "Status vasthouden"
+      }
+    },
+    "button": {
+      "sync_clock": {
+        "name": "Klok synchroniseren"
+      },
+      "reconnect": {
+        "name": "Opnieuw verbinden"
+      },
+      "save_profile": {
+        "name": "Programma opslaan als profiel"
+      }
+    },
+    "binary_sensor": {
+      "reachable": {
+        "name": "Bereikbaar",
+        "state_attributes": {
+          "gatt_connected": {
+            "name": "Verbonden"
+          },
+          "source": {
+            "name": "Via"
+          },
+          "last_contact": {
+            "name": "Laatste contact"
+          },
+          "last_error": {
+            "name": "Laatste fout"
+          }
+        }
+      }
+    },
+    "sensor": {
+      "rssi": {
+        "name": "Signaalsterkte"
+      },
+      "connected_since": {
+        "name": "Verbonden sinds"
+      },
+      "source": {
+        "name": "Bron"
+      },
+      "timed_effects": {
+        "name": "Getimede effecten"
+      }
+    }
+  },
+  "services": {
+    "set_channels": {
+      "name": "Kanalen instellen",
+      "description": "Stelt de LED-kanalen in % in met één opdracht. Niet opgegeven kanalen blijven zoals ze zijn. Alles op 0 zet de lamp uit, elke waarde boven 0 zet haar aan.",
+      "fields": {
+        "pink": {
+          "name": "Roze",
+          "description": "Roze kanaal"
+        },
+        "cyan": {
+          "name": "Cyaan",
+          "description": "Cyaan kanaal"
+        },
+        "blue": {
+          "name": "Blauw",
+          "description": "Blauw kanaal"
+        },
+        "purple": {
+          "name": "Paars",
+          "description": "Paars kanaal"
+        },
+        "cold_white": {
+          "name": "Koud wit",
+          "description": "Koudwit kanaal"
+        },
+        "pure_white": {
+          "name": "Zuiver wit",
+          "description": "Zuiverwit kanaal (Plant-modellen)"
+        },
+        "warm_white": {
+          "name": "Warm wit",
+          "description": "Warmwit kanaal (Plant-modellen)"
+        },
+        "red": {
+          "name": "Rood",
+          "description": "Rood kanaal (AquaSky 3.0)"
+        },
+        "green": {
+          "name": "Groen",
+          "description": "Groen kanaal (AquaSky 3.0)"
+        },
+        "white": {
+          "name": "Wit",
+          "description": "Wit kanaal (AquaSky 3.0)"
+        },
+        "transition": {
+          "name": "Overgang",
+          "description": "Overvloeien in dit aantal seconden."
+        }
+      }
+    },
+    "get_programs": {
+      "name": "Programma's uitlezen",
+      "description": "Geeft de automatische en professionele programma's en de getimede effecten terug die in de lamp zijn opgeslagen."
+    },
+    "set_timed_effects": {
+      "name": "Getimede effecten instellen",
+      "description": "Zoals in de app: tot 7 tijdvensters waarin de lamp zelf een effect speelt. Lege lijst = alles wissen.",
+      "fields": {
+        "windows": {
+          "name": "Tijdvensters",
+          "description": "Lijst van start, end (HH:MM), effect (een naam uit de effectenlijst van het licht, bijv. crescent_moon), weekdays (mon…sun, leeg = alle), enabled."
+        }
+      }
+    },
+    "set_pro_program": {
+      "name": "Professioneel programma instellen",
+      "description": "Schrijft een dagschema (tot 12 punten met tijd en de kanalen van het model) als professioneel programma naar de lamp; die vloeit zelf tussen de punten over en werkt zonder Home Assistant.",
+      "fields": {
+        "points": {
+          "name": "Punten",
+          "description": "Lijst van tijd (HH:MM) en de kanalen van het model (0–100): Reef pink, cyan, blue, purple, cold_white; Plant pink, blue, cold_white, pure_white, warm_white; AquaSky 3.0 red, green, blue, white. Ontbrekende kanalen zijn 0."
+        },
+        "activate": {
+          "name": "Overschakelen naar professioneel",
+          "description": "Daarna de modus op professioneel zetten."
+        }
+      }
+    },
+    "set_auto_program": {
+      "name": "Automatisch programma instellen",
+      "description": "Schrijft zonsopgang, zonsondergang, slaaptijd en de kanaalniveaus voor dag en nacht naar het automatische schema van de lamp (AquaSky 3.0 / FACEBD-modellen).",
+      "fields": {
+        "sunrise": {
+          "name": "Zonsopgang",
+          "description": "Begintijd van de zonsopgang (HH:MM)."
+        },
+        "sunrise_ramp_min": {
+          "name": "Duur zonsopgang (minuten)",
+          "description": "Duur van het opkomen bij zonsopgang in minuten (0–240)."
+        },
+        "sunset": {
+          "name": "Zonsondergang",
+          "description": "Eindtijd van de zonsondergang (HH:MM)."
+        },
+        "sunset_ramp_min": {
+          "name": "Duur zonsondergang (minuten)",
+          "description": "Duur van het uitdimmen bij zonsondergang in minuten (0–240)."
+        },
+        "sleep": {
+          "name": "Slaaptijd",
+          "description": "Tijd waarop de lamp voor de nacht uitgaat (HH:MM). Weglaten om de slaaptijd uit te schakelen."
+        },
+        "day": {
+          "name": "Kanalen overdag",
+          "description": "Kanaalnamen van het model met hun niveau overdag van 0 tot 100 %."
+        },
+        "night": {
+          "name": "Kanalen 's nachts",
+          "description": "Kanaalnamen van het model met hun niveau 's nachts van 0 tot 100 %."
+        },
+        "activate": {
+          "name": "Overschakelen naar automatisch",
+          "description": "Daarna de modus op automatisch zetten."
+        }
+      }
+    },
+    "save_profile": {
+      "name": "Programma opslaan als profiel",
+      "description": "Slaat het professionele programma dat nu in de lamp staat op onder een gekozen naam (of een automatische naam als je er geen opgeeft).",
+      "fields": {
+        "name": {
+          "name": "Naam",
+          "description": "Optionele naam voor het opgeslagen profiel (tot 100 tekens)."
+        }
+      }
+    },
+    "save_preset": {
+      "name": "Kleurvoorinstelling opslaan",
+      "description": "Slaat de huidige kanaalmenging van de lamp op als lokale kleurvoorinstelling (alleen bij modellen die kleurvoorinstellingen ondersteunen).",
+      "fields": {
+        "name": {
+          "name": "Naam",
+          "description": "Naam voor de opgeslagen kleurvoorinstelling (tot 100 tekens)."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "command_failed": {
+      "message": "Fluval-opdracht mislukt: {error}"
+    },
+    "not_in_range": {
+      "message": "Geen enkele Bluetooth-adapter of -proxy bereikt de Fluval-lamp op dit moment ({error}). Is de Fluval-app verbonden?"
+    },
+    "connect_failed": {
+      "message": "Kan geen verbinding maken met de Fluval-lamp: {error}"
+    },
+    "no_answer": {
+      "message": "De Fluval-lamp gaf geen antwoord: {error}"
+    },
+    "not_confirmed": {
+      "message": "De Fluval-lamp heeft de opdracht niet overgenomen, ze meldt: {state}"
+    },
+    "unreachable": {
+      "message": "Fluval-lamp niet bereikbaar: {error}"
+    },
+    "bad_windows": {
+      "message": "Ongeldige tijdvensters: {error}"
+    },
+    "bad_points": {
+      "message": "Ongeldig professioneel programma: {error}"
+    },
+    "unknown_channel": {
+      "message": "Deze lamp heeft geen kanaal {channels}. Kanalen: {valid}."
+    },
+    "unknown_effect": {
+      "message": "Deze lamp ondersteunt het effect {effect} niet. Ondersteunde effecten: {valid}."
+    },
+    "unknown_profile": {
+      "message": "Er is geen opgeslagen profiel met de naam {name}."
+    },
+    "no_pro_program": {
+      "message": "De lamp bevat geen professioneel programma. Kies eerst een profiel in de Fluval-app."
+    },
+    "profile_exists": {
+      "message": "Het professionele programma in de lamp is al opgeslagen als profiel {name}."
+    },
+    "too_many_profiles": {
+      "message": "Er kunnen hooguit {max} profielen worden opgeslagen. Verwijder er eerst een in de opties."
+    },
+    "pro_unreadable": {
+      "message": "De lamp gaf geen leesbaar professioneel programma terug (ontbreekt of onbekend formaat). Probeer het opnieuw."
+    },
+    "profile_name_empty": {
+      "message": "Voer een profielnaam in."
+    },
+    "profile_name_too_long": {
+      "message": "De naam mag hooguit {max} tekens lang zijn."
+    },
+    "profile_name_taken": {
+      "message": "Een ander profiel heet al {name}."
+    },
+    "bad_auto": {
+      "message": "Ongeldig automatisch programma: {error}"
+    },
+    "auto_program_not_supported": {
+      "message": "Het automatische programma kan alleen op AquaSky 3.0-lampen (FACEBD) worden ingesteld."
+    },
+    "presets_not_supported": {
+      "message": "Dit lampmodel ondersteunt geen kleurvoorinstellingen."
+    },
+    "unknown_preset": {
+      "message": "Er is geen kleurvoorinstelling met de naam {name}."
+    },
+    "preset_name_empty": {
+      "message": "Voer een naam voor de voorinstelling in."
+    },
+    "preset_name_taken": {
+      "message": "Er bestaat al een voorinstelling met de naam {name}."
+    },
+    "too_many_presets": {
+      "message": "Er kunnen hooguit {max} eigen kleurvoorinstellingen worden opgeslagen. Verwijder er eerst een in de opties."
+    },
+    "no_lamp_state": {
+      "message": "De lamp heeft haar huidige status nog niet gemeld."
+    },
+    "too_many_windows": {
+      "message": "Ongeldige tijdvensters: er zijn hooguit {max} tijdvensters mogelijk."
+    },
+    "pro_point_count": {
+      "message": "Ongeldig professioneel programma: er zijn 1 tot {max} punten nodig."
+    },
+    "pro_time_twice": {
+      "message": "Ongeldig professioneel programma: elke tijd mag maar één keer voorkomen."
+    },
+    "pro_channel_count": {
+      "message": "Ongeldig professioneel programma: elk punt heeft {count} kanalen nodig."
+    },
+    "auto_bad_time": {
+      "message": "Ongeldig automatisch programma: zonsopgang en zonsondergang moeten tijden van de dag zijn."
+    },
+    "auto_bad_ramp": {
+      "message": "Ongeldig automatisch programma: een overgangsduur moet tussen 0 en {max} minuten liggen."
+    },
+    "auto_bad_sleep": {
+      "message": "Ongeldig automatisch programma: de slaaptijd moet een tijd van de dag zijn."
+    },
+    "auto_channel_count": {
+      "message": "Ongeldig automatisch programma: dag en nacht hebben elk {count} kanalen nodig."
+    }
+  },
+  "issues": {
+    "unreachable": {
+      "title": "{name} niet bereikbaar",
+      "description": "Home Assistant heeft al {minutes} minuten niets van de lamp gehoord (laatste fout: {error}).\n\n- Is de Fluval-app open op een telefoon? De lamp staat maar één verbinding toe.\n- Is er een Bluetooth-proxy bij de lamp online?\n- Druk op **Opnieuw verbinden** op de apparaatpagina.\n\nDeze melding verdwijnt vanzelf zodra de lamp weer antwoordt."
+    }
+  },
+  "selector": {
+    "preferred_proxy": {
+      "options": {
+        "auto": "Automatisch (beste signaal)",
+        "missing": "nu niet gezien"
+      }
+    },
+    "profile_name": {
+      "options": {
+        "default": "Profiel"
+      }
+    }
+  }
+}

@@ -470,6 +470,30 @@
     },
     "no_lamp_state": {
       "message": "Die Lampe hat noch keinen aktuellen Zustand gemeldet."
+    },
+    "too_many_windows": {
+      "message": "Ungültige Zeitfenster: höchstens {max} Zeitfenster sind möglich."
+    },
+    "pro_point_count": {
+      "message": "Ungültiges Profi-Programm: es braucht 1 bis {max} Stützpunkte."
+    },
+    "pro_time_twice": {
+      "message": "Ungültiges Profi-Programm: jede Uhrzeit darf nur einmal vorkommen."
+    },
+    "pro_channel_count": {
+      "message": "Ungültiges Profi-Programm: jeder Stützpunkt braucht {count} Kanäle."
+    },
+    "auto_bad_time": {
+      "message": "Ungültiges Automatik-Programm: Sonnenaufgang und Sonnenuntergang müssen Uhrzeiten sein."
+    },
+    "auto_bad_ramp": {
+      "message": "Ungültiges Automatik-Programm: eine Rampe muss zwischen 0 und {max} Minuten liegen."
+    },
+    "auto_bad_sleep": {
+      "message": "Ungültiges Automatik-Programm: die Schlafenszeit muss eine Uhrzeit sein."
+    },
+    "auto_channel_count": {
+      "message": "Ungültiges Automatik-Programm: Tag und Nacht brauchen je {count} Kanäle."
     }
   },
   "issues": {

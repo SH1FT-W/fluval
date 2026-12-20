@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **New:** French, Dutch and Spanish translations.
+- Rejected programs and timed effects (for example the same time twice in `set_pro_program`, a ramp over 240 minutes
+  in `set_auto_program`) now show the whole message in your language, not an English detail inside a translated
+  message.
+
 ## 26.12.3 – 20.12.2026
 
 - **Fix:** `light.turn_on` with an effect the light does not have (a typo, or an AquaSky 3.0 effect on a Reef or

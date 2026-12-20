@@ -470,6 +470,30 @@
     },
     "no_lamp_state": {
       "message": "The lamp has not reported its current state yet."
+    },
+    "too_many_windows": {
+      "message": "Invalid time windows: at most {max} windows are possible."
+    },
+    "pro_point_count": {
+      "message": "Invalid professional program: it needs 1 to {max} points."
+    },
+    "pro_time_twice": {
+      "message": "Invalid professional program: every time may appear only once."
+    },
+    "pro_channel_count": {
+      "message": "Invalid professional program: every point needs {count} channels."
+    },
+    "auto_bad_time": {
+      "message": "Invalid automatic program: sunrise and sunset must be times of day."
+    },
+    "auto_bad_ramp": {
+      "message": "Invalid automatic program: a ramp must be between 0 and {max} minutes."
+    },
+    "auto_bad_sleep": {
+      "message": "Invalid automatic program: the sleep time must be a time of day."
+    },
+    "auto_channel_count": {
+      "message": "Invalid automatic program: day and night need {count} channels each."
     }
   },
   "issues": {

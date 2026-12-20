@@ -1227,10 +1227,13 @@ async def test_aquasky_effect_select_auto_and_save_profile_service(
             {"entity_id": "light.aquasky_light", "sunrise": "08:00", "sunset": "20:00", "day": {"pink": 50}},
             blocking=True,
         )
-    with pytest.raises(HomeAssistantError):
+    with pytest.raises(HomeAssistantError) as bad_ramp:
         await aquasky.runtime_data.async_set_auto_program(
             AutoProgram(480, 999, 1200, 30, None, (0, 0, 0, 0), (0, 0, 0, 0)), activate=False
         )
+    # Own translation key per reason, so the whole message follows the user's language.
+    assert bad_ramp.value.translation_key == "auto_bad_ramp"
+    assert bad_ramp.value.translation_placeholders == {"max": "240"}
 
     # fluvalble.save_profile with custom name + validation errors
     await hass.services.async_call(

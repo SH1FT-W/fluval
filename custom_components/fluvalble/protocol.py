@@ -144,7 +144,16 @@ type Levels = tuple[int, ...]
 
 
 class ProtocolError(ValueError):
-    """Ein Paket passt nicht zum erwarteten Aufbau."""
+    """Ein Paket passt nicht zum erwarteten Aufbau.
+
+    Errors caused by user input carry ``reason`` (a translation key in ``exceptions``) and its placeholders, so
+    Home Assistant can show the whole message in the user's language instead of an English detail.
+    """
+
+    def __init__(self, message: str, reason: str | None = None, **placeholders: object) -> None:
+        super().__init__(message)
+        self.reason = reason
+        self.placeholders = {k: str(v) for k, v in placeholders.items()}
 
 
 # --- CBOR (nur der kleine Teil, den die Lampe benutzt) -------------------------------------------------------
@@ -277,7 +286,7 @@ def facebd_clock_packets(now: datetime) -> list[bytes]:
 def effect_schedule_blob(windows: list[EffectWindow]) -> bytes:
     """Zeitgesteuerte Effekte → immer alle 7 Plätze (leere Plätze = Nullen), wie die App."""
     if len(windows) > EFFECT_SLOTS:
-        raise ProtocolError(f"at most {EFFECT_SLOTS} windows")
+        raise ProtocolError(f"at most {EFFECT_SLOTS} windows", "too_many_windows", max=EFFECT_SLOTS)
     blob = bytearray(EFFECT_SLOTS * 6)
     for index, w in enumerate(windows):
         flags = sum(1 << _day_bit(day) for day in w.weekdays if 0 <= day <= 6) | (0x80 if w.enabled else 0)
@@ -290,11 +299,11 @@ PRO_MAX_POINTS: Final = 12
 
 def _validate_pro_points(points: list[ProPoint], channel_count: int) -> list[ProPoint]:
     if not 1 <= len(points) <= PRO_MAX_POINTS:
-        raise ProtocolError(f"1 to {PRO_MAX_POINTS} points")
+        raise ProtocolError(f"1 to {PRO_MAX_POINTS} points", "pro_point_count", max=PRO_MAX_POINTS)
     if len({p.time for p in points}) != len(points):
-        raise ProtocolError("every time may appear only once")
+        raise ProtocolError("every time may appear only once", "pro_time_twice")
     if any(len(p.levels) != channel_count for p in points):
-        raise ProtocolError(f"{channel_count} channels per point required")
+        raise ProtocolError(f"{channel_count} channels per point required", "pro_channel_count", count=channel_count)
     return sorted(points, key=lambda q: q.time)
 
 
@@ -352,16 +361,16 @@ class WireProtocol:
     def encode_auto(self, auto: AutoProgram) -> dict[int, Any]:
         """Encode an AutoProgram into CBOR key/value pairs (FACEBD models only)."""
         if self.framed:
-            raise ProtocolError("automatic program not supported by this protocol")
+            raise ProtocolError("automatic program not supported by this protocol", "auto_program_not_supported")
         n = len(self.key_channels)
         if not (0 <= auto.sunrise < 1440 and 0 <= auto.sunset < 1440):
-            raise ProtocolError("invalid time")
+            raise ProtocolError("invalid time", "auto_bad_time")
         if not (0 <= auto.sunrise_ramp <= 240 and 0 <= auto.sunset_ramp <= 240):
-            raise ProtocolError("ramp must be between 0 and 240 minutes")
+            raise ProtocolError("ramp must be between 0 and 240 minutes", "auto_bad_ramp", max=240)
         if auto.sleep is not None and not 0 <= auto.sleep < 1440:
-            raise ProtocolError("invalid sleep time")
+            raise ProtocolError("invalid sleep time", "auto_bad_sleep")
         if len(auto.day) != n or len(auto.night) != n:
-            raise ProtocolError(f"{n} channels required")
+            raise ProtocolError(f"{n} channels required", "auto_channel_count", count=n)
         day = bytes(clamp(v) for v in auto.day)
         night = bytes(clamp(v) for v in auto.night)
         return {

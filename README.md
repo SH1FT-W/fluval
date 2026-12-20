@@ -72,7 +72,7 @@ The entry reloads when the options are saved. Once profiles exist, the options f
 <a id="entities"></a>
 ## Entities
 
-`<name>` is the device name in entity ID form; after switching, the existing prefix is kept. Names are in English and German.
+`<name>` is the device name in entity ID form; after switching, the existing prefix is kept. Names and messages are in English, German, French, Dutch and Spanish.
 
 | Entity | Shows |
 |:--|:--|

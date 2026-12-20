@@ -138,6 +138,17 @@ class Stats:
     log: list[str] = field(default_factory=list)
 
 
+def _input_error(err: protocol.ProtocolError, fallback: str) -> HomeAssistantError:
+    """Rejected user input → own translation key per reason; unknown reasons keep the generic key with the detail."""
+    if err.reason:
+        return HomeAssistantError(
+            translation_domain=DOMAIN, translation_key=err.reason, translation_placeholders=err.placeholders or None
+        )
+    return HomeAssistantError(
+        translation_domain=DOMAIN, translation_key=fallback, translation_placeholders={"error": str(err)}
+    )
+
+
 class FluvalCoordinator(DataUpdateCoordinator[LampState]):
     """Fragt die Lampe ab, nimmt ihre Meldungen an und führt alle Befehle aus."""
 
@@ -630,9 +641,7 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
         try:
             blob = protocol.effect_schedule_blob(windows)
         except ProtocolError as err:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN, translation_key="bad_windows", translation_placeholders={"error": str(err)}
-            ) from err
+            raise _input_error(err, "bad_windows") from err
         wanted = protocol.decode_effect_schedule(blob)
         await self._command([{self.product.wire.key_effect_schedule: blob}], lambda s: s.effect_windows == wanted)
         self.note(f"Zeitgesteuerte Effekte gespeichert: {len(windows)} Zeitfenster")
@@ -645,9 +654,7 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
         try:
             frame = w.encode_pro(points)
         except ProtocolError as err:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN, translation_key="bad_points", translation_placeholders={"error": str(err)}
-            ) from err
+            raise _input_error(err, "bad_points") from err
         wanted = w.decode_pro(frame)
         await self._command([frame], lambda s: s.pro == wanted)
         self.note(f"Profi-Programm gespeichert: {len(points)} Stützpunkte")
@@ -664,9 +671,7 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
         try:
             frame = w.encode_auto(auto)
         except ProtocolError as err:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN, translation_key="bad_auto", translation_placeholders={"error": str(err)}
-            ) from err
+            raise _input_error(err, "bad_auto") from err
         wanted = w.decode_auto(frame)
         await self._command([frame], lambda s: s.auto == wanted)
         self.note("Automatik-Programm gespeichert")
@@ -811,9 +816,7 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
         try:
             w.encode_pro(list(points))  # must be writable again (e.g. no time twice)
         except ProtocolError as err:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN, translation_key="bad_points", translation_placeholders={"error": str(err)}
-            ) from err
+            raise _input_error(err, "bad_points") from err
         base = "Profile"
         if not custom:
             texts = await async_get_translations(self.hass, self.hass.config.language, "selector", {DOMAIN})
