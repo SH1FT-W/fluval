@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 26.12.3 – 20.12.2026
+
 - **Fix:** `light.turn_on` with an effect the light does not have (a typo, or an AquaSky 3.0 effect on a Reef or
   Plant light) silently ended a running effect and went back to the colour mix. It now stops with an error that lists
   the effects of the light. The names of the previous integration (e.g. "Crescent moon") still work.
