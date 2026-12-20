@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 26.12.4 – 20.12.2026
+
 - **New:** French, Dutch and Spanish translations.
 - Rejected programs and timed effects (for example the same time twice in `set_pro_program`, a ramp over 240 minutes
   in `set_auto_program`) now show the whole message in your language, not an English detail inside a translated
