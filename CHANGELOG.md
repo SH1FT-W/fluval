@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 26.12.5 – 20.12.2026
+
 - **Fix:** connection errors showed a German detail in every language, for example "The Fluval lamp did not answer:
   Zeitüberschreitung". The detail in error messages, in the Repairs notice and in the attribute `last_error` of the
   reachable sensor is English now, and "The lamp did not accept the command" names the lamp's state in English
