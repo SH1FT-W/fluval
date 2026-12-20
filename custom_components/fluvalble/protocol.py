@@ -277,7 +277,7 @@ def facebd_clock_packets(now: datetime) -> list[bytes]:
 def effect_schedule_blob(windows: list[EffectWindow]) -> bytes:
     """Zeitgesteuerte Effekte → immer alle 7 Plätze (leere Plätze = Nullen), wie die App."""
     if len(windows) > EFFECT_SLOTS:
-        raise ProtocolError(f"höchstens {EFFECT_SLOTS} Zeitfenster")
+        raise ProtocolError(f"at most {EFFECT_SLOTS} windows")
     blob = bytearray(EFFECT_SLOTS * 6)
     for index, w in enumerate(windows):
         flags = sum(1 << _day_bit(day) for day in w.weekdays if 0 <= day <= 6) | (0x80 if w.enabled else 0)
@@ -290,11 +290,11 @@ PRO_MAX_POINTS: Final = 12
 
 def _validate_pro_points(points: list[ProPoint], channel_count: int) -> list[ProPoint]:
     if not 1 <= len(points) <= PRO_MAX_POINTS:
-        raise ProtocolError(f"1 bis {PRO_MAX_POINTS} Stützpunkte")
+        raise ProtocolError(f"1 to {PRO_MAX_POINTS} points")
     if len({p.time for p in points}) != len(points):
-        raise ProtocolError("jede Uhrzeit nur einmal")
+        raise ProtocolError("every time may appear only once")
     if any(len(p.levels) != channel_count for p in points):
-        raise ProtocolError(f"{channel_count} Kanäle je Stützpunkt erforderlich")
+        raise ProtocolError(f"{channel_count} channels per point required")
     return sorted(points, key=lambda q: q.time)
 
 
@@ -352,16 +352,16 @@ class WireProtocol:
     def encode_auto(self, auto: AutoProgram) -> dict[int, Any]:
         """Encode an AutoProgram into CBOR key/value pairs (FACEBD models only)."""
         if self.framed:
-            raise ProtocolError("Automatik-Programm wird für dieses Protokoll nicht unterstützt")
+            raise ProtocolError("automatic program not supported by this protocol")
         n = len(self.key_channels)
         if not (0 <= auto.sunrise < 1440 and 0 <= auto.sunset < 1440):
-            raise ProtocolError("ungültige Uhrzeit")
+            raise ProtocolError("invalid time")
         if not (0 <= auto.sunrise_ramp <= 240 and 0 <= auto.sunset_ramp <= 240):
-            raise ProtocolError("Rampe muss zwischen 0 und 240 Minuten liegen")
+            raise ProtocolError("ramp must be between 0 and 240 minutes")
         if auto.sleep is not None and not 0 <= auto.sleep < 1440:
-            raise ProtocolError("ungültige Schlafenszeit")
+            raise ProtocolError("invalid sleep time")
         if len(auto.day) != n or len(auto.night) != n:
-            raise ProtocolError(f"{n} Kanäle erforderlich")
+            raise ProtocolError(f"{n} channels required")
         day = bytes(clamp(v) for v in auto.day)
         night = bytes(clamp(v) for v in auto.night)
         return {

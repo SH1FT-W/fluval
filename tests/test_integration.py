@@ -9,7 +9,7 @@ from unittest.mock import patch
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr, entity_registry as er, issue_registry as ir
 import pytest
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
@@ -477,6 +477,16 @@ async def test_effects(hass: HomeAssistant, prod, lamp: FakeLamp):
     assert hass.states.get(LIGHT).attributes["effect"] == "off"
 
 
+async def test_unknown_effect_is_rejected(hass: HomeAssistant, prod, lamp: FakeLamp):
+    """An effect name this model does not have (typo, AquaSky-only effect) must not silently end a running effect."""
+    await call(hass, "light", "turn_on", LIGHT, effect="lightning")
+    with pytest.raises(ServiceValidationError, match="does not support effect thunderstorm"):
+        await call(hass, "light", "turn_on", LIGHT, effect="thunderstorm")
+    assert lamp.effect == 1 and hass.states.get(LIGHT).attributes["effect"] == "lightning"
+    await call(hass, "light", "turn_on", LIGHT, effect="Crescent moon")  # name of the old integration still works
+    assert lamp.effect == 4
+
+
 async def test_mode_select(hass: HomeAssistant, prod, lamp: FakeLamp, freezer: FrozenDateTimeFactory):
     await call(hass, "select", "select_option", MODE, option="automatic")
     assert lamp.mode == 1
@@ -805,6 +815,17 @@ async def test_set_pro_program(hass: HomeAssistant, prod, lamp):
             DOMAIN,
             "set_pro_program",
             {"entity_id": LIGHT, "points": [{"time": "9:00"}, {"time": "9:00"}]},
+            blocking=True,
+        )
+
+
+async def test_pro_program_error_is_english(hass: HomeAssistant, prod, lamp):
+    """The detail of a rejected program reaches the user, so it must not be German in an English UI."""
+    with pytest.raises(HomeAssistantError, match=r"Invalid professional program: every time may appear only once"):
+        await hass.services.async_call(
+            DOMAIN,
+            "set_pro_program",
+            {"entity_id": LIGHT, "points": [{"time": "09:00"}, {"time": "09:00", "blue": 10}]},
             blocking=True,
         )
 

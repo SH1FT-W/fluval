@@ -76,7 +76,7 @@ The entry reloads when the options are saved. Once profiles exist, the options f
 
 | Entity | Shows |
 |:--|:--|
-| `light.<name>_light` | RGB mixed from the model's LED channels, brightness, the lamp's effects, `transition`. Attribute `channels` with the real values in %. |
+| `light.<name>_light` | RGB (RGBW on the AquaSky 3.0) mixed from the model's LED channels, brightness, the lamp's effects, `transition`. Attribute `channels` with the real values in %. |
 | `number.<name>_pink`, `_cyan`, `_blue`, `_purple`, `_cold_white` | Reef models: one channel each, 0 to 100 %. Above 0 switches on, all at 0 really switches off. |
 | `number.<name>_pink`, `_blue`, `_cold_white`, `_pure_white`, `_warm_white` | Plant models, the same |
 | `number.<name>_red`, `_green`, `_blue`, `_white` | AquaSky 3.0: four RGBW channels, 0 to 100 %, plus 11 native weather/moon effects |
@@ -95,7 +95,7 @@ The entry reloads when the options are saved. Once profiles exist, the options f
 | `select.<name>_weather_effects` | Off, thunderstorm only, thunderstorm and clouds: a storm outside plays lightning in the tank |
 | `number.<name>_weather_effect_minutes` | Duration of a weather effect, 1 to 120 minutes |
 | `button.<name>_identify`, `_sync_clock`, `_reconnect` | Blink the lamp, set its clock (also after every connect and daily), reconnect |
-| `binary_sensor.<name>_reachable` | Diagnostic; attributes `gatt_connected`, `source`, `rssi`, `last_error` |
+| `binary_sensor.<name>_reachable` | Diagnostic; attributes `gatt_connected`, `source`, `rssi`, `last_contact`, `last_error` |
 | `sensor.<name>_last_seen`, `_source`, `_signal_strength` | Diagnostic: connected since, through which proxy, signal |
 | `sensor.<name>_timed_effects` | Diagnostic: timed effects stored in the lamp |
 
@@ -125,11 +125,11 @@ data:
 |:--|:--|
 | no values | if it was off: the last mix, never a white flash; in `automatic` or `professional` only switch on |
 | only `brightness` | current mix brighter or darker |
-| `rgb_color` (+ `brightness`) | colour mixed from the five channels |
-| `effect` | the lamp's effect (`crescent_moon`, `partly_cloudy`, `lightning`, `sun_and_lightning`); `off` returns to the mix |
+| `rgb_color` (+ `brightness`) | colour mixed from the five channels; on the AquaSky 3.0 `rgbw_color` sets the four channels directly |
+| `effect` | the lamp's effect (Reef and Plant: `crescent_moon`, `partly_cloudy`, `lightning`, `sun_and_lightning`; AquaSky 3.0: the 11 effects of `select.<name>_effect`); `off` returns to the mix |
 | `light.turn_off` | off, the mix is kept |
 
-RGB is an approximation: the lamp has five LED colours, not RGB LEDs. For exact values use the sliders or `set_channels`. During an effect the light shows only on or off. `transition` runs in steps every 2 seconds; a new command cancels it.
+On the five-channel lights RGB is an approximation: the lamp has five LED colours, not RGB LEDs. For exact values use the sliders or `set_channels`. During an effect the light shows only on or off. `transition` runs in steps every 2 seconds; a new command cancels it.
 
 </details>
 
@@ -210,7 +210,7 @@ data:
   windows:
     - start: "21:00"
       end: "21:30"
-      effect: crescent_moon        # crescent_moon, partly_cloudy, lightning, sun_and_lightning
+      effect: crescent_moon        # any name from the light's effect list
       weekdays: [fri, sat]         # mon … sun, leave out for every day
       enabled: true
 ```
@@ -227,7 +227,7 @@ target:
 response_variable: programs
 ```
 
-Returns `auto` (sunrise, sunset, ramps, sleep time, day and night values), `professional` (list of time and the five channels) and `timed_effects` (windows with effect and weekdays, 0 = Monday). If a command fails (lamp not reachable, no confirmation, invalid windows or points), any action stops with an error message.
+Returns `auto` (sunrise, sunset, ramps, sleep time, day and night values), `professional` (list of time and the model's channels) and `timed_effects` (windows with effect and weekdays, 0 = Monday). If a command fails (lamp not reachable, no confirmation, invalid windows or points), any action stops with an error message.
 
 </details>
 

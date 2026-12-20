@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Fix:** `light.turn_on` with an effect the light does not have (a typo, or an AquaSky 3.0 effect on a Reef or
+  Plant light) silently ended a running effect and went back to the colour mix. It now stops with an error that lists
+  the effects of the light. The names of the previous integration (e.g. "Crescent moon") still work.
+- **Fix:** the detail of a rejected program (for example the same time twice in `set_pro_program`) was shown in German
+  in every language. It is English now.
+- Action `set_timed_effects`: the field help no longer lists only the Reef and Plant effects; any name from the
+  light's effect list works, on the AquaSky 3.0 all 11.
+- README: AquaSky 3.0 notes for `light.turn_on` (RGBW, 11 effects), `get_programs` and timed effects; the attribute
+  `last_contact` of the reachable sensor.
+
 ## 26.12.2 – 13.12.2026
 
 - **New:** AquaSky 3.0 LED (product 532, FACEBD service) with four RGBW channels and 11 effects. Thanks to

@@ -315,7 +315,7 @@
       "fields": {
         "windows": {
           "name": "Zeitfenster",
-          "description": "Liste mit start, end (HH:MM), effect (crescent_moon, partly_cloudy, lightning, sun_and_lightning), weekdays (mon…sun, leer = alle), enabled."
+          "description": "Liste mit start, end (HH:MM), effect (ein Name aus der Effektliste des Lichts, z. B. crescent_moon), weekdays (mon…sun, leer = alle), enabled."
         }
       }
     },

@@ -132,7 +132,15 @@ class FluvalLight(FluvalEntity, LightEntity):
         c = self.coordinator
         p = c.product
         if (effect := kwargs.get(ATTR_EFFECT)) is not None:
-            await c.async_set_effect(p.effects.get(effect) or p.old_effect_names.get(effect, 0))
+            code = p.effects.get(effect) or p.old_effect_names.get(effect)
+            if code is None and effect != EFFECT_NONE:
+                # HA does not check the name against effect_list; an unknown one would silently end the effect.
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN,
+                    translation_key="unknown_effect",
+                    translation_placeholders={"effect": str(effect), "valid": ", ".join(self.effect_list)},
+                )
+            await c.async_set_effect(code or 0)
             return
         rgb, rgbw, brightness = kwargs.get(ATTR_RGB_COLOR), kwargs.get(ATTR_RGBW_COLOR), kwargs.get(ATTR_BRIGHTNESS)
         if rgb is None and rgbw is None and brightness is None:

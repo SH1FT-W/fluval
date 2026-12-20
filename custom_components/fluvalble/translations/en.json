@@ -315,7 +315,7 @@
       "fields": {
         "windows": {
           "name": "Windows",
-          "description": "List of start, end (HH:MM), effect, weekdays (mon…sun, empty = all), enabled."
+          "description": "List of start, end (HH:MM), effect (a name from the light's effect list, e.g. crescent_moon), weekdays (mon…sun, empty = all), enabled."
         }
       }
     },
