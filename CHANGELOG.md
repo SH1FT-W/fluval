@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 26.12.7 – 22.12.2026
+
 - **Fix:** a scene (or one action with several channel sliders as target) set only the last channel, and the lamp ran
   through one command per channel. Sliders set at the same moment now go to the lamp together in one command.
 - **Fix:** the diagnostics file contained the Bluetooth address of the proxy, and error texts could contain the lamp's.
