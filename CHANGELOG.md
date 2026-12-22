@@ -5,6 +5,7 @@
 - **Fix:** switching on after switching off with a transition brought back the last barely lit step of the fade. It now brings back the mix from before.
 - `fluvalble.set_channels` without any channel (for example only `transition`) is refused with a clear message. Before, it ended the running program or effect and froze the current colour.
 - Diagnostics log and warnings are in English now (were German), so they read the same in every bug report.
+- Smaller database: the attribute `last_contact` of the reachable sensor (new every 30 seconds) is no longer written to the recorder history. It still shows on the entity.
 
 ## 26.12.5 – 20.12.2026
 

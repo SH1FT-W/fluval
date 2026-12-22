@@ -18,6 +18,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er, 
 import pytest
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
+from custom_components.fluvalble.binary_sensor import FluvalReachable
 from custom_components.fluvalble.ble import FluvalError, NotInRange
 from custom_components.fluvalble.const import DOMAIN, POLL_MAX
 from custom_components.fluvalble.diagnostics import async_get_config_entry_diagnostics
@@ -1152,3 +1153,8 @@ def test_log_texts_are_english():
                 assert text.isascii() and not any(word in text for word in german), text
                 checked += 1
     assert checked >= 20
+
+
+def test_last_contact_is_not_recorded():
+    """It changes with every poll (30 s); recorded, each one would be a new attribute row in the database."""
+    assert "last_contact" in FluvalReachable._unrecorded_attributes

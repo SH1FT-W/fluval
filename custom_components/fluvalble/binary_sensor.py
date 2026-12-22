@@ -26,6 +26,8 @@ class FluvalReachable(FluvalEntity, BinarySensorEntity):
     _platform = "binary_sensor"
     _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
     _attr_entity_category = EntityCategory.DIAGNOSTIC
+    # New with every poll (30 s): each one would be another attribute row in the recorder database.
+    _unrecorded_attributes = frozenset({"last_contact"})
 
     @property
     def available(self) -> bool:
