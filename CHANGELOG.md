@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Fix:** a scene (or one action with several channel sliders as target) set only the last channel, and the lamp ran
+  through one command per channel. Sliders set at the same moment now go to the lamp together in one command.
+
 ## 26.12.6 – 22.12.2026
 
 - **Fix:** switching on after switching off with a transition brought back the last barely lit step of the fade. It now brings back the mix from before.

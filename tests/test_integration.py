@@ -15,6 +15,7 @@ from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr, entity_registry as er, issue_registry as ir
+from homeassistant.setup import async_setup_component
 import pytest
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
@@ -408,6 +409,79 @@ async def test_set_channels_needs_a_channel(hass: HomeAssistant, prod, lamp: Fak
     with pytest.raises(ServiceValidationError, match="at least one channel"):
         await hass.services.async_call(DOMAIN, "set_channels", {"entity_id": LIGHT, "transition": 5}, blocking=True)
     assert hass.states.get(MODE).state == "professional"
+
+
+async def test_scene_sets_all_channels(hass: HomeAssistant, prod, lamp: FakeLamp):
+    """A scene sets all sliders at the same moment: every channel arrives, in one command."""
+    assert await async_setup_component(hass, "homeassistant", {}) and await async_setup_component(hass, "scene", {})
+    lamp.write_delay = 0.01
+    goal = {"pink": 5, "cyan": 15, "blue": 25, "purple": 35, "cold_white": 45}
+    before = len(lamp.commands)
+    states = {NUM[channel]: {"state": str(value)} for channel, value in goal.items()}
+    await hass.services.async_call("scene", "apply", {"entities": states}, blocking=True)
+    assert lamp.channels == [5, 15, 25, 35, 45]
+    assert len(lamp.commands) == before + 1
+
+
+async def test_same_value_for_all_channels(hass: HomeAssistant, prod, lamp: FakeLamp):
+    """number.set_value with several sliders as target."""
+    lamp.write_delay = 0.01
+    await call(hass, "number", "set_value", list(NUM.values()), value=30)
+    assert lamp.channels == [30] * 5
+    await call(hass, "number", "set_value", list(NUM.values()), value=0)
+    assert lamp.power is False
+
+
+async def test_sliders_during_a_command(hass: HomeAssistant, prod, lamp: FakeLamp):
+    """A second slider moved while the first command is still on its way does not take the first one back."""
+    c = prod.runtime_data
+    lamp.write_delay = 0.05
+    first = asyncio.create_task(c.async_set_channel("pink", 60))
+    await asyncio.sleep(0.01)
+    await asyncio.gather(first, c.async_set_channel("cyan", 10))
+    assert lamp.channels == [60, 10, 100, 66, 44]
+
+
+async def test_scene_channels_report_a_failure(hass: HomeAssistant, prod, lamp: FakeLamp):
+    """Every slider of a failed common command reports the error, and the next command works."""
+    c = prod.runtime_data
+    lamp.ignore = 2
+    results = await asyncio.gather(
+        *(c.async_set_channel(channel, 50) for channel in ("pink", "cyan", "blue")), return_exceptions=True
+    )
+    assert [type(r) for r in results] == [HomeAssistantError] * 3
+    await set_value(hass, "pink", 50)
+    assert lamp.channels[0] == 50
+
+
+async def test_cancelled_slider_does_not_lose_the_others(hass: HomeAssistant, prod, lamp: FakeLamp):
+    """A script stopped while its slider command is sent: the sliders that waited with it are sent."""
+    c = prod.runtime_data
+    send = c.link.send
+    hang = True
+
+    async def slow(frame):
+        if hang:
+            await asyncio.Event().wait()
+        await send(frame)
+
+    with patch.object(c.link, "send", side_effect=slow):
+        first = asyncio.create_task(c.async_set_channel("pink", 60))
+        second = asyncio.create_task(c.async_set_channel("cyan", 10))
+        await asyncio.sleep(0.01)
+        hang = False
+        first.cancel()
+        async with asyncio.timeout(1):
+            await second
+    assert lamp.channels[:2] == [60, 10]
+
+    # Cancelled before anything was sent: the value does not turn up in a later command.
+    alone = asyncio.create_task(c.async_set_channel("blue", 1))
+    await asyncio.sleep(0)
+    alone.cancel()
+    await asyncio.gather(alone, return_exceptions=True)
+    await c.async_set_channel("pink", 61)
+    assert lamp.channels[:3] == [61, 10, 100]
 
 
 async def test_new_command_cancels_fade(hass: HomeAssistant, prod, lamp: FakeLamp, freezer: FrozenDateTimeFactory):

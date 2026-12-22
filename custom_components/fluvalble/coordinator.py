@@ -138,6 +138,16 @@ class Stats:
     log: list[str] = field(default_factory=list)
 
 
+@dataclass(slots=True)
+class ChannelBatch:
+    """Sliders set at the same moment (a scene, several entities as target): one common command."""
+
+    levels: dict[int, int] = field(default_factory=dict)
+    waiting: int = 0
+    sent: bool = False
+    error: HomeAssistantError | None = None
+
+
 def _input_error(err: protocol.ProtocolError, fallback: str) -> HomeAssistantError:
     """Rejected user input → own translation key per reason; unknown reasons keep the generic key with the detail."""
     if err.reason:
@@ -192,6 +202,8 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
         self._last_command: datetime | None = None
         self._last_restore: datetime | None = None
         self._commanding = 0
+        self._channel_batch: ChannelBatch | None = None  # sliders waiting to be sent
+        self._channel_lock = asyncio.Lock()
         self._fade: asyncio.Task[None] | None = None
         self._fade_goal: tuple[Levels, datetime, Levels] | None = None  # running transition: target, end, start
         self._fade_resume = False  # a restart interrupted it: go on with the first contact
@@ -595,10 +607,40 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
         )
 
     async def async_set_channel(self, channel: str, value: float) -> None:
-        # Vom angezeigten Stand ausgehen, damit die anderen Kanäle beim Wechsel aus dem Profi-Modus bleiben.
-        levels = list(self.shown_levels)
-        levels[self.product.channels.index(channel)] = protocol.clamp(value)
-        await self.async_set_levels(tuple(levels))
+        """One slider. The lamp only takes all channels at once, so sliders set at the same moment share a command.
+
+        Each on its own would send the others' old values, and only the last channel of a scene would arrive.
+        """
+        if (batch := self._channel_batch) is None:
+            batch = self._channel_batch = ChannelBatch()
+        batch.levels[self.product.channels.index(channel)] = protocol.clamp(value)
+        batch.waiting += 1
+        try:
+            await asyncio.sleep(0)  # let the other sliders of the same scene join
+            async with self._channel_lock:
+                await self._send_channels(batch)
+        finally:
+            batch.waiting -= 1
+            if not batch.waiting and self._channel_batch is batch:
+                self._channel_batch = None  # cancelled before sending: nothing may be left for a later slider
+
+    async def _send_channels(self, batch: ChannelBatch) -> None:
+        """Send the common command once; every slider of the batch gets its result."""
+        if batch.sent:
+            if batch.error is not None:
+                raise batch.error
+            return
+        if self._channel_batch is batch:
+            self._channel_batch = None
+        # Start from what is shown, so the other channels stay when leaving the professional mode.
+        levels = [batch.levels.get(i, shown) for i, shown in enumerate(self.shown_levels)]
+        try:
+            await self.async_set_levels(tuple(levels))
+        except HomeAssistantError as err:
+            batch.error = err
+            batch.sent = True
+            raise
+        batch.sent = True  # not when cancelled: then the next slider of the batch sends it
 
     async def async_set_power(self, on: bool) -> None:
         """Nur ein/aus. Einschalten bringt die zuletzt gewollte Mischung zurück – nie 100 % Weiß."""

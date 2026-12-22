@@ -76,6 +76,8 @@ class FakeClient:
             self.lamp.drop_on_write = False
             self.drop()
             raise BleakError("Disconnected during write")
+        if self.lamp.write_delay:
+            await asyncio.sleep(self.lamp.write_delay)
         self.lamp.writes.append(bytes(data))
         self._buffer += bytes(data)
         packet = self._buffer
@@ -151,6 +153,7 @@ class FakeLamp:
         self.hang = False
         self.connect_delay = 0.0  # langsamer Verbindungsaufbau über den Proxy
         self.drop_on_write = False
+        self.write_delay = 0.0  # a write takes time over a proxy, so other commands arrive meanwhile
         self.without_fff0 = False
         self.scene_on_power = None  # Werte, die die Lampe beim Einschalten selbst setzt
         self.client: FakeClient | None = None

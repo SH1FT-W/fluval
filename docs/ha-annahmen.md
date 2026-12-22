@@ -31,6 +31,7 @@ Worauf sich dieses Repo bei Home Assistant verlässt. Bei jeder Änderung am Cod
 | Dienst-`target` in `services.yaml` erlaubt nur Entity-Filter (`integration`, `domain`, `device_class`, `supported_features`); hassfest lehnt Geräte-Filter (z. B. `model`) ab. AquaSky-only-Dienste (`set_auto_program`, `save_preset`) lassen sich im Dialog darum nicht auf das Modell eingrenzen und prüfen das Modell selbst. | `services.yaml`, `coordinator.py` `async_set_auto_program`, `async_save_preset` | hassfest (CI), `tests/test_aquasky3.py` `test_reef_keeps_existing_entities_and_gates_aquasky_features` |
 | Entity-Registry `async_get_entity_id("light", DOMAIN, unique_id)` für das Präfix neuer Entity-IDs. | `__init__.py` `_object_prefix` | `tests/test_integration.py` (Fixture `registered`) |
 | `_unrecorded_attributes` einer Entität hält Attribute aus der Recorder-Datenbank heraus, im Zustand bleiben sie | `binary_sensor.py` | `tests/test_integration.py::test_last_contact_is_not_recorded` |
+| Eine Szene und eine Aktion mit mehreren Entitäten als Ziel rufen die Entitäten gleichzeitig auf (`PARALLEL_UPDATES = 0`), nicht nacheinander. Regler, die nur gemeinsam gesendet werden können, werden darum zu einem Befehl gesammelt (`asyncio.sleep(0)`). | `coordinator.py` `async_set_channel` | `tests/test_integration.py` `test_scene_sets_all_channels` |
 
 ## Fremde Integrationen
 
