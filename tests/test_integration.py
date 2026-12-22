@@ -400,6 +400,14 @@ async def test_fade_out_keeps_last_mix(hass: HomeAssistant, prod, lamp: FakeLamp
     assert lamp.channels == [22, 77, 100, 66, 44]
 
 
+async def test_set_channels_needs_a_channel(hass: HomeAssistant, prod, lamp: FakeLamp):
+    """Only a transition: refused, the running program stays."""
+    await call(hass, "select", "select_option", MODE, option="professional")
+    with pytest.raises(ServiceValidationError, match="at least one channel"):
+        await hass.services.async_call(DOMAIN, "set_channels", {"entity_id": LIGHT, "transition": 5}, blocking=True)
+    assert hass.states.get(MODE).state == "professional"
+
+
 async def test_new_command_cancels_fade(hass: HomeAssistant, prod, lamp: FakeLamp, freezer: FrozenDateTimeFactory):
     await call(hass, "light", "turn_off", LIGHT, transition=20)
     await set_value(hass, "blue", 60)

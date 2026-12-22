@@ -177,6 +177,9 @@ class FluvalLight(FluvalEntity, LightEntity):
     async def async_set_channels(self, transition: float | None = None, **channels: int) -> None:
         """Dienst fluvalble.set_channels: Kanäle in %, nicht genannte bleiben wie sie sind."""
         c = self.coordinator
+        if not channels:
+            # Writing the current values would end the lamp's program or a running effect.
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_channels")
         names = c.product.channels
         if unknown := sorted(set(channels) - set(names)):
             raise ServiceValidationError(

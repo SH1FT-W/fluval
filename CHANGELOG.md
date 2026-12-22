@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Fix:** switching on after switching off with a transition brought back the last barely lit step of the fade. It now brings back the mix from before.
+- `fluvalble.set_channels` without any channel (for example only `transition`) is refused with a clear message. Before, it ended the running program or effect and froze the current colour.
 
 ## 26.12.5 – 20.12.2026
 

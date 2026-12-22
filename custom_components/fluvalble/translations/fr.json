@@ -420,6 +420,9 @@
     "unknown_channel": {
       "message": "Cette lampe n'a pas de canal {channels}. Canaux : {valid}."
     },
+    "no_channels": {
+      "message": "Indiquez au moins un canal. Sans canal, la lampe quitterait son programme et garderait la couleur actuelle."
+    },
     "unknown_effect": {
       "message": "Cette lampe ne prend pas en charge l'effet {effect}. Effets pris en charge : {valid}."
     },

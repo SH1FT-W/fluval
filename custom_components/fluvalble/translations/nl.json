@@ -420,6 +420,9 @@
     "unknown_channel": {
       "message": "Deze lamp heeft geen kanaal {channels}. Kanalen: {valid}."
     },
+    "no_channels": {
+      "message": "Geef ten minste één kanaal op. Zonder kanaal zou de lamp haar programma verlaten en de huidige kleur vasthouden."
+    },
     "unknown_effect": {
       "message": "Deze lamp ondersteunt het effect {effect} niet. Ondersteunde effecten: {valid}."
     },
