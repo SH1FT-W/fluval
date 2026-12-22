@@ -1158,3 +1158,47 @@ def test_log_texts_are_english():
 def test_last_contact_is_not_recorded():
     """It changes with every poll (30 s); recorded, each one would be a new attribute row in the database."""
     assert "last_contact" in FluvalReachable._unrecorded_attributes
+
+
+async def test_fade_continues_after_restart(hass: HomeAssistant, prod, lamp: FakeLamp, freezer: FrozenDateTimeFactory):
+    """A long evening fade and Home Assistant restarts halfway: the light still goes off, not dim all night."""
+    await call(hass, "light", "turn_off", LIGHT, transition=3600)
+    for _ in range(50):
+        await tick(hass, freezer, 37)
+    halfway = lamp.channels[2]
+    assert 40 < halfway < 60
+    assert await hass.config_entries.async_reload(prod.entry_id)
+    await hass.async_block_till_done()
+    assert halfway - 5 < lamp.channels[2] <= halfway
+    for _ in range(60):
+        await tick(hass, freezer, 40)
+    assert not any(lamp.channels) and lamp.power is False
+    await call(hass, "light", "turn_on", LIGHT)
+    assert lamp.channels == [22, 77, 100, 66, 44]
+    await tick(hass, freezer, 3600)
+    assert lamp.channels == [22, 77, 100, 66, 44]
+
+
+async def test_fade_over_while_restarting(hass: HomeAssistant, prod, lamp: FakeLamp, freezer: FrozenDateTimeFactory):
+    await call(hass, "light", "turn_off", LIGHT, transition=600)
+    assert await hass.config_entries.async_unload(prod.entry_id)
+    freezer.tick(3600)
+    assert await hass.config_entries.async_setup(prod.entry_id)
+    await hass.async_block_till_done()
+    await tick(hass, freezer, 1)
+    assert not any(lamp.channels) and lamp.power is False
+
+
+async def test_mode_change_ends_stored_fade(hass: HomeAssistant, prod, lamp: FakeLamp, freezer: FrozenDateTimeFactory):
+    """Another command ends the fade for good, also for the next start."""
+    await call(hass, "light", "turn_off", LIGHT, transition=600)
+    await call(hass, "select", "select_option", MODE, option="professional")
+    assert await hass.config_entries.async_reload(prod.entry_id)
+    await hass.async_block_till_done()
+    await tick(hass, freezer, 700)
+    assert hass.states.get(MODE).state == "professional" and lamp.power is True
+
+
+@pytest.mark.parametrize("bad", ["x", {}, {"levels": [1], "until": "2026-01-01T00:00:00+00:00"}, {"levels": [1] * 5}])
+async def test_broken_fade_data_is_ignored(hass: HomeAssistant, prod, bad: object):
+    assert prod.runtime_data._stored_fade(bad) is None

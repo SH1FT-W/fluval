@@ -6,6 +6,7 @@
 - `fluvalble.set_channels` without any channel (for example only `transition`) is refused with a clear message. Before, it ended the running program or effect and froze the current colour.
 - Diagnostics log and warnings are in English now (were German), so they read the same in every bug report.
 - Smaller database: the attribute `last_contact` of the reachable sensor (new every 30 seconds) is no longer written to the recorder history. It still shows on the entity.
+- **Transitions survive a restart:** if Home Assistant restarted during a long transition, for example a 60 minute sunset, the light stayed at the half dimmed step. The transition now goes on for the time left, or goes straight to its target if the time is over. If the lamp was changed in the app meanwhile and "hold state" is off, that change stays.
 
 ## 26.12.5 – 20.12.2026
 

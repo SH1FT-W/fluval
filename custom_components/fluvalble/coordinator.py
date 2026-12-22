@@ -193,6 +193,8 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
         self._last_restore: datetime | None = None
         self._commanding = 0
         self._fade: asyncio.Task[None] | None = None
+        self._fade_goal: tuple[Levels, datetime] | None = None  # target and end of a running transition
+        self._fade_resume = False  # a restart interrupted it: go on with the first contact
         self._idle_unsub: CALLBACK_TYPE | None = None
         self._reconnect_unsub: CALLBACK_TYPE | None = None
         self._stopping = False
@@ -223,6 +225,8 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
         self.weather_fx = str(stored.get("weather_fx", WEATHER_FX_OFF))
         self.weather_fx_minutes = int(stored.get("weather_fx_minutes", 10))
         self._resume_weather_effect(stored.get("weather_fx_running"))
+        self._fade_goal = self._stored_fade(stored.get("fade"))
+        self._fade_resume = self._fade_goal is not None
         if skipped := len(profile_store.unreadable(self.config_entry.options, len(self.product.channels))):
             # Not shown, but kept in the options as they are (profile_store.dump); say so instead of silently.
             self.note(f"{skipped} unreadable profiles in the options skipped", logging.WARNING)
@@ -252,7 +256,9 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
 
     async def async_stop(self) -> None:
         self._stopping = True
+        goal = self._fade_goal
         self._cancel_fade()
+        self._fade_goal = goal  # stored, the transition goes on after the restart
         if self._fx_cancel:
             self._fx_cancel()
         await self._store.async_save(self._snapshot())  # nicht auf das verzögerte Speichern warten (Neuladen)
@@ -278,7 +284,24 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
             "weather_fx": self.weather_fx,
             "weather_fx_minutes": self.weather_fx_minutes,
             "weather_fx_running": running,
+            "fade": {"levels": list(self._fade_goal[0]), "until": self._fade_goal[1].isoformat()}
+            if self._fade_goal
+            else None,
         }
+
+    def _stored_fade(self, data: Any) -> tuple[Levels, datetime] | None:
+        """Target and end of a transition that was running when Home Assistant stopped."""
+        if not isinstance(data, dict):
+            return None
+        levels, until = data.get("levels"), dt_util.parse_datetime(str(data.get("until") or ""))
+        if (
+            not isinstance(levels, list)
+            or len(levels) != len(self.product.channels)
+            or until is None
+            or until.tzinfo is None
+        ):
+            return None
+        return tuple(int(v) for v in levels), until
 
     def note(self, text: str, level: int = logging.INFO) -> None:
         """Entry in the diagnostics log (last 30) and in the HA log at the given level; texts in English."""
@@ -323,6 +346,8 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
                 translation_domain=DOMAIN, translation_key="unreachable", translation_placeholders={"error": str(err)}
             ) from err
         self._success()
+        if self._fade_resume and self.state.complete:
+            self._resume_fade()
         return self.state
 
     def _failure(self, err: FluvalError) -> None:
@@ -1019,6 +1044,26 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
         if self._fade and not self._fade.done():
             self._fade.cancel()
         self._fade = None
+        self._fade_goal, self._fade_resume = None, False
+
+    @callback
+    def _resume_fade(self) -> None:
+        """Go on with a transition a restart interrupted, for the time left (none left: straight to the target)."""
+        self._fade_resume = False
+        want = self.desired
+        have = self.state
+        changed = not self.hold and (have.mode, have.power, have.channels) != (want.mode, want.power, want.channels)
+        if self._fade_goal is None or want.mode != MANUAL or not want.power or want.effect or changed:
+            self._fade_goal = None  # something else was chosen meanwhile
+            return
+        target, until = self._fade_goal
+        start = self.shown_levels if self.state.power else self.product.off_levels
+        left = max(0.0, (until - dt_util.utcnow()).total_seconds())
+        largest = max(abs(t - c) for t, c in zip(target, start, strict=True))
+        steps = max(1, min(int(left / FADE_MIN_GAP), largest))
+        self._fade = self.config_entry.async_create_background_task(
+            self.hass, self._run_fade(start, target, steps, left / steps, done=0), f"{DOMAIN} Übergang"
+        )
 
     async def async_fade(self, target: Levels, seconds: float | None) -> None:
         """Weich überblenden: Schritte höchstens alle 2 s, der erste sofort (Fehler gehen an den Aufrufer)."""
@@ -1034,12 +1079,14 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
             self.desired.last_on = target
         await self.async_set_levels(_mix(start, target, 1 / steps), cancel_fade=False, step=True)
         if steps > 1:
+            self._fade_goal = (target, dt_util.utcnow() + timedelta(seconds=seconds - seconds / steps))
+            self._save()
             self._fade = self.config_entry.async_create_background_task(
                 self.hass, self._run_fade(start, target, steps, seconds / steps), f"{DOMAIN} Übergang"
             )
 
-    async def _run_fade(self, start: Levels, target: Levels, steps: int, gap: float) -> None:
-        for i in range(2, steps + 1):
+    async def _run_fade(self, start: Levels, target: Levels, steps: int, gap: float, done: int = 1) -> None:
+        for i in range(done + 1, steps + 1):
             await self._sleep(gap)
             try:
                 await self.async_set_levels(_mix(start, target, i / steps), cancel_fade=False, step=True)
@@ -1050,6 +1097,10 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
                 await self.async_set_levels(target, cancel_fade=False, step=True)
             except HomeAssistantError as err:
                 _LOGGER.warning("%s: target of the transition not set: %s", self.config_entry.title, err)
+                self._fade_resume = True  # once more with the next contact
+                return
+        self._fade_goal = None
+        self._save()
 
     async def _sleep(self, seconds: float) -> None:
         """Warten über den HA-Zeitplaner (in Tests per Zeitsprung steuerbar)."""

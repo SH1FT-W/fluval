@@ -129,7 +129,7 @@ data:
 | `effect` | the lamp's effect (Reef and Plant: `crescent_moon`, `partly_cloudy`, `lightning`, `sun_and_lightning`; AquaSky 3.0: the 11 effects of `select.<name>_effect`); `off` returns to the mix |
 | `light.turn_off` | off, the mix is kept |
 
-On the five-channel lights RGB is an approximation: the lamp has five LED colours, not RGB LEDs. For exact values use the sliders or `set_channels`. During an effect the light shows only on or off. `transition` runs in steps every 2 seconds; a new command cancels it.
+On the five-channel lights RGB is an approximation: the lamp has five LED colours, not RGB LEDs. For exact values use the sliders or `set_channels`. During an effect the light shows only on or off. `transition` runs in steps every 2 seconds; a new command cancels it. After a restart of Home Assistant it goes on for the time left.
 
 </details>
 
