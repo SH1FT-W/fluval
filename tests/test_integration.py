@@ -390,6 +390,16 @@ async def test_set_channels_service_with_transition(
     assert lamp.channels == [0, 0, 45, 10, 0]
 
 
+async def test_fade_out_keeps_last_mix(hass: HomeAssistant, prod, lamp: FakeLamp, freezer: FrozenDateTimeFactory):
+    """Off with a transition, then on: the mix from before, not the last barely lit step."""
+    await call(hass, "light", "turn_off", LIGHT, transition=20)
+    for _ in range(12):
+        await tick(hass, freezer, 2)
+    assert not any(lamp.channels) and lamp.power is False
+    await call(hass, "light", "turn_on", LIGHT)
+    assert lamp.channels == [22, 77, 100, 66, 44]
+
+
 async def test_new_command_cancels_fade(hass: HomeAssistant, prod, lamp: FakeLamp, freezer: FrozenDateTimeFactory):
     await call(hass, "light", "turn_off", LIGHT, transition=20)
     await set_value(hass, "blue", 60)

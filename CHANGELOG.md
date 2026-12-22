@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Fix:** switching on after switching off with a transition brought back the last barely lit step of the fade. It now brings back the mix from before.
+
 ## 26.12.5 – 20.12.2026
 
 - **Fix:** connection errors showed a German detail in every language, for example "The Fluval lamp did not answer:

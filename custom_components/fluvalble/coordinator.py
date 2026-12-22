@@ -543,8 +543,11 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
         w = self.product.wire
         return [] if self.state.mode == MANUAL else [{w.key_mode: MODE_CODE[MANUAL]}]
 
-    async def async_set_levels(self, levels: Levels, *, cancel_fade: bool = True) -> None:
-        """Kanäle setzen. > 0 schaltet ein, alles 0 schaltet aus (die Lampe bleibt sonst leicht an)."""
+    async def async_set_levels(self, levels: Levels, *, cancel_fade: bool = True, step: bool = False) -> None:
+        """Kanäle setzen. > 0 schaltet ein, alles 0 schaltet aus (die Lampe bleibt sonst leicht an).
+
+        `step`: a transition step, so it does not become the mix for turn_on.
+        """
         if cancel_fade:
             self._cancel_fade()
         w = self.product.wire
@@ -557,7 +560,7 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
         if not on and self.state.power is not False:
             frames.append({w.key_power: False})
         self.desired.mode, self.desired.power, self.desired.channels, self.desired.effect = MANUAL, on, levels, 0
-        if on:
+        if on and not step:
             self.desired.last_on = levels
         self._save()
         await self._command(
@@ -1026,7 +1029,10 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
             await self.async_set_levels(target, cancel_fade=False)
             return
         steps = max(1, min(int(seconds / FADE_MIN_GAP), largest))
-        await self.async_set_levels(_mix(start, target, 1 / steps), cancel_fade=False)
+        # The mix for turn_on is the target, never a dim step on the way (fading out keeps the old mix).
+        if any(target):
+            self.desired.last_on = target
+        await self.async_set_levels(_mix(start, target, 1 / steps), cancel_fade=False, step=True)
         if steps > 1:
             self._fade = self.config_entry.async_create_background_task(
                 self.hass, self._run_fade(start, target, steps, seconds / steps), f"{DOMAIN} Übergang"
@@ -1036,12 +1042,12 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
         for i in range(2, steps + 1):
             await self._sleep(gap)
             try:
-                await self.async_set_levels(_mix(start, target, i / steps), cancel_fade=False)
+                await self.async_set_levels(_mix(start, target, i / steps), cancel_fade=False, step=True)
             except HomeAssistantError as err:
                 _LOGGER.debug("Übergangsschritt %s/%s gescheitert: %s", i, steps, err)
         if self.state.channels != target:
             try:
-                await self.async_set_levels(target, cancel_fade=False)
+                await self.async_set_levels(target, cancel_fade=False, step=True)
             except HomeAssistantError as err:
                 _LOGGER.warning("%s: Zielwert des Übergangs nicht gesetzt: %s", self.config_entry.title, err)
 
