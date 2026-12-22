@@ -14,6 +14,8 @@
 <meta property="og:image" content="https://sh1ft-w.github.io/fluval/images/readme-title-social.png">
 <link rel="icon" href="logo.png">
 <!-- Shared SH1FT-W design, version 2 (tokens, Archivo, navigation, light/dark, DE/EN, the lanes) -->
+<link rel="preload" as="font" type="font/woff2" href="https://sh1ft-w.github.io/theme/v2/fonts/archivo-latin-wdth-italic.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="https://sh1ft-w.github.io/theme/v2/fonts/archivo-latin-wdth-normal.woff2" crossorigin>
 <link rel="stylesheet" href="https://sh1ft-w.github.io/theme/v2/theme.css">
 <script src="https://sh1ft-w.github.io/theme/v2/theme.js"></script>
 <style>
@@ -266,7 +268,7 @@ h1 em, h2 em { color: inherit !important; font-style: inherit; }
 
 <div class="navwrap">
   <nav class="nav" aria-label="Site">
-    <a class="brand" href="#top"><img src="logo.png" alt="">Fluval</a>
+    <a class="brand" href="#top"><img src="logo.png" alt="" width="28" height="28">Fluval</a>
     <div class="nav-links">
       <a href="#new"><span class="en">New</span><span class="de">Neu</span></a>
       <a href="#features"><span class="en">Features</span><span class="de">Funktionen</span></a>
@@ -289,7 +291,7 @@ h1 em, h2 em { color: inherit !important; font-style: inherit; }
     <div>
       <img class="mark" src="logo.png" alt="" width="64" height="64">
       <h1><span class="en">Your aquarium light, fully local.</span><span class="de">Dein Aquarienlicht, ganz lokal.</span></h1>
-      <p class="lead reveal d2"><span class="en">Fluval talks to Fluval Reef and Plant 4.0 LEDs over local Bluetooth: <strong>every channel as a slider, real transitions, the lamp's programs and effects</strong>, and it keeps the colour Home Assistant set. Robust, honest states, no cloud.</span><span class="de">Fluval spricht über lokales Bluetooth mit Fluval Reef- und Plant-4.0-LEDs: <strong>jeder Kanal als Schieberegler, echte Übergänge, Programme und Effekte der Lampe</strong>, und sie hält die Farbe, die Home Assistant eingestellt hat. Robust, ehrliche Zustände, ohne Cloud.</span></p>
+      <p class="lead reveal d2"><span class="en">Fluval talks to Fluval Reef 4.0, Plant 4.0 and AquaSky 3.0 LEDs over local Bluetooth: <strong>every channel as a slider, real transitions, the lamp's programs and effects</strong>, and it keeps the colour Home Assistant set. Robust, honest states, no cloud.</span><span class="de">Fluval spricht über lokales Bluetooth mit Fluval-LEDs der Reihen Reef 4.0, Plant 4.0 und AquaSky 3.0: <strong>jeder Kanal als Schieberegler, echte Übergänge, Programme und Effekte der Lampe</strong>, und sie hält die Farbe, die Home Assistant eingestellt hat. Robust, ehrliche Zustände, ohne Cloud.</span></p>
       <div class="cta reveal d3">
         <a class="btn" href="#install"><span class="en">Install from the Marketplace</span><span class="de">Über den Marketplace installieren</span></a>
         <a class="btn ghost" href="https://github.com/SH1FT-W/fluval#readme"><span class="en">Read the README</span><span class="de">Zur Anleitung</span></a>
@@ -310,13 +312,13 @@ h1 em, h2 em { color: inherit !important; font-style: inherit; }
 <section id="new" class="tint">
   <div class="wrap">
     <div class="head center reveal">
-      <p class="eyebrow"><span class="en">Just arrived</span><span class="de">Gerade neu</span></p>
-      <h2><span class="en">Profiles,<br>and storms that end.</span><span class="de">Profile,<br>und Gewitter, die enden.</span></h2>
+      <p class="eyebrow"><span class="en">New in 26.12</span><span class="de">Neu in 26.12</span></p>
+      <h2><span class="en">AquaSky 3.0,<br>and fades that last.</span><span class="de">AquaSky 3.0,<br>und Übergänge, die halten.</span></h2>
     </div>
     <div class="bento">
-      <div class="b s4 reveal"><span class="tag">26.11.1</span><h3><span class="en">Profiles</span><span class="de">Profile</span></h3><p><span class="en">Save the lamp's professional program as a named profile in Home Assistant and switch between up to 20.</span><span class="de">Das Profi-Programm der Lampe als benanntes Profil in Home Assistant speichern und zwischen bis zu 20 wechseln.</span></p></div>
-      <div class="b s4 reveal d1"><span class="tag">26.11.2</span><h3><span class="en">Storms that end</span><span class="de">Gewitter, die enden</span></h3><p><span class="en">A weather effect running during a restart runs for the time left and then returns to the previous mix.</span><span class="de">Ein Wetter-Effekt, der beim Neustart lief, läuft die Restzeit und kehrt dann zur vorigen Mischung zurück.</span></p></div>
-      <div class="b s4 reveal d2"><span class="tag">26.11.2</span><h3><span class="en">Clean unload</span><span class="de">Sauberes Entladen</span></h3><p><span class="en">Unloading while a connection is set up no longer leaves it open on the Bluetooth proxy.</span><span class="de">Entladen während des Verbindungsaufbaus lässt die Verbindung am Bluetooth-Proxy nicht mehr offen.</span></p></div>
+      <div class="b s4 reveal"><span class="tag">26.12.2</span><h3>AquaSky 3.0</h3><p><span class="en">Four RGBW channels, 11 effects and colour presets: eight built in, the lamp's own P1 to P4 and up to 20 of your own.</span><span class="de">Vier RGBW-Kanäle, 11 Effekte und Farbvorlagen: acht eingebaute, P1 bis P4 der Lampe und bis zu 20 eigene.</span></p></div>
+      <div class="b s4 reveal d1"><span class="tag">26.12.6</span><h3><span class="en">Transitions survive a restart</span><span class="de">Übergänge überstehen Neustarts</span></h3><p><span class="en">A long sunset goes on for the time left when Home Assistant restarts in between.</span><span class="de">Ein langer Sonnenuntergang läuft mit der Restzeit weiter, wenn Home Assistant mittendrin neu startet.</span></p></div>
+      <div class="b s4 reveal d2"><span class="tag">26.12.4</span><h3><span class="en">Five languages</span><span class="de">Fünf Sprachen</span></h3><p><span class="en">Setup, entities and messages now also in French, Dutch and Spanish.</span><span class="de">Einrichtung, Entitäten und Meldungen jetzt auch auf Französisch, Niederländisch und Spanisch.</span></p></div>
     </div>
     <p class="cap reveal"><span class="en">Everything that changed, release by release: the <a href="https://github.com/SH1FT-W/fluval/blob/main/CHANGELOG.md">changelog</a>.</span><span class="de">Alles, was sich geändert hat, Release für Release: das <a href="https://github.com/SH1FT-W/fluval/blob/main/CHANGELOG.md">Changelog</a>.</span></p>
   </div>
@@ -405,7 +407,10 @@ h1 em, h2 em { color: inherit !important; font-style: inherit; }
           <tr><td><span class="en">Light</span><span class="de">Licht</span></td><td><code>light</code></td><td><span class="en">RGB, effects, transition, attribute channels</span><span class="de">RGB, Effekte, Übergang, Attribut channels</span></td></tr>
           <tr><td><span class="en">Number</span><span class="de">Zahl</span></td><td><code>pink</code> <code>cyan</code> <code>blue</code> <code>purple</code> <code>cold_white</code></td><td><span class="en">Reef models, 0 to 100 %</span><span class="de">Reef-Modelle, 0 bis 100 %</span></td></tr>
           <tr><td><span class="en">Number</span><span class="de">Zahl</span></td><td><code>pink</code> <code>blue</code> <code>cold_white</code> <code>pure_white</code> <code>warm_white</code></td><td><span class="en">Plant models, 0 to 100 %</span><span class="de">Plant-Modelle, 0 bis 100 %</span></td></tr>
+          <tr><td><span class="en">Number</span><span class="de">Zahl</span></td><td><code>red</code> <code>green</code> <code>blue</code> <code>white</code></td><td><span class="en">AquaSky 3.0, 0 to 100 %</span><span class="de">AquaSky 3.0, 0 bis 100 %</span></td></tr>
           <tr><td><span class="en">Select</span><span class="de">Auswahl</span></td><td><code>mode</code> <code>weather_effects</code></td><td><span class="en">Manual, automatic, professional; effects from weather</span><span class="de">Manuell, Automatik, Profi; Effekte nach Wetter</span></td></tr>
+          <tr><td><span class="en">Select</span><span class="de">Auswahl</span></td><td><code>effect</code> <code>preset</code></td><td><span class="en">AquaSky 3.0: the lamp's 11 effects; colour presets, also your own</span><span class="de">AquaSky 3.0: die 11 Effekte der Lampe; Farbvorlagen, auch eigene</span></td></tr>
+          <tr><td><span class="en">Number</span><span class="de">Zahl</span></td><td><code>weather_effect_minutes</code></td><td><span class="en">How long a weather effect plays, 1 to 120 minutes</span><span class="de">Wie lange ein Wetter-Effekt läuft, 1 bis 120 Minuten</span></td></tr>
           <tr><td><span class="en">Select, button</span><span class="de">Auswahl, Taste</span></td><td><code>profile</code> <code>save_profile</code></td><td><span class="en">Saved profiles; save the program in the lamp</span><span class="de">Gespeicherte Profile; Programm der Lampe speichern</span></td></tr>
           <tr><td><span class="en">Switch</span><span class="de">Schalter</span></td><td><code>hold_state</code></td><td><span class="en">Restore what Home Assistant last set</span><span class="de">Wiederherstellen, was Home Assistant zuletzt wollte</span></td></tr>
           <tr><td><span class="en">Button</span><span class="de">Taste</span></td><td><code>identify</code> <code>sync_clock</code> <code>reconnect</code></td><td><span class="en">Blink, set the clock, reconnect</span><span class="de">Blinken, Uhr stellen, neu verbinden</span></td></tr>
@@ -436,7 +441,7 @@ h1 em, h2 em { color: inherit !important; font-style: inherit; }
   <div class="wrap">
     <div class="head center reveal">
       <p class="eyebrow"><span class="en">Install</span><span class="de">Installation</span></p>
-      <h2><span class="en">Three steps.<br>Found by itself.</span><span class="de">Drei Schritte.<br>Findet sich selbst.</span></h2>
+      <h2><span class="en">Four steps.<br>Found by itself.</span><span class="de">Vier Schritte.<br>Findet sich selbst.</span></h2>
     </div>
     <div class="install">
       <div class="panel reveal">
@@ -445,10 +450,12 @@ h1 em, h2 em { color: inherit !important; font-style: inherit; }
         <ol class="steps">
           <li class="en"><b>Marketplace</b>, search for Fluval, Download.</li>
           <li class="en"><b>Restart</b> Home Assistant.</li>
-          <li class="en"><b>Add the light.</b> It is discovered over Bluetooth; close the FluvalConnect app first.</li>
+          <li class="en"><b>Add the light.</b> Close the FluvalConnect app first. The light is discovered over Bluetooth; otherwise choose Add integration, Fluval Aquarium LED.</li>
+          <li class="en"><b>Choose how to connect</b> under Configure: keep connected is fast, switched off leaves room for the app. A preferred Bluetooth proxy goes there too.</li>
           <li class="de"><b>Marketplace</b>, nach Fluval suchen, Herunterladen.</li>
           <li class="de"><b>Home Assistant</b> neu starten.</li>
-          <li class="de"><b>Füge die Lampe hinzu.</b> Sie wird über Bluetooth gefunden; vorher die FluvalConnect-App schließen.</li>
+          <li class="de"><b>Füge die Lampe hinzu.</b> Vorher die FluvalConnect-App schließen. Die Lampe wird über Bluetooth gefunden; sonst Integration hinzufügen, Fluval Aquarium LED wählen.</li>
+          <li class="de"><b>Verbindung wählen</b> unter Konfigurieren: Verbindung halten ist schnell, ausgeschaltet bleibt Platz für die App. Auch ein bevorzugter Bluetooth-Proxy steht dort.</li>
         </ol>
         <a class="btn" href="https://my.home-assistant.io/redirect/hacs_repository/?owner=SH1FT-W&amp;repository=fluval&amp;category=integration"><span class="en">Open in the Marketplace</span><span class="de">Im Marketplace öffnen</span></a>
       </div>
@@ -510,7 +517,7 @@ h1 em, h2 em { color: inherit !important; font-style: inherit; }
 
 <footer>
   <div class="wrap">
-    <span class="brand"><img src="logo.png" alt="">Fluval</span>
+    <span class="brand"><img src="logo.png" alt="" width="28" height="28">Fluval</span>
     <nav>
       <a href="https://github.com/SH1FT-W/fluval#readme">README</a>
       <a href="https://github.com/SH1FT-W/fluval/blob/main/CHANGELOG.md">Changelog</a>
@@ -541,10 +548,11 @@ h1 em, h2 em { color: inherit !important; font-style: inherit; }
   // Versionszeile: manifest.json aus dem Repo, sonst das letzte GitHub-Release; der Text oben ist der Fallback.
   (function () {
     var el = document.getElementById('hl-version');
-    function show(v) { if (v && el) el.textContent = 'Version ' + v; }
+    // Only stable versions: main can carry a beta (26.12.8b1) that the Marketplace does not offer by default.
+    function show(v) { if (/^\d+\.\d+\.\d+$/.test(v || '') && el) el.textContent = 'Version ' + v; }
     fetch('https://raw.githubusercontent.com/SH1FT-W/fluval/main/custom_components/fluvalble/manifest.json', { cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (j) { if (j && j.version) show(String(j.version)); else throw 0; })
+      .then(function (j) { if (j && /^\d+\.\d+\.\d+$/.test(j.version)) show(String(j.version)); else throw 0; })
       .catch(function () {
         fetch('https://api.github.com/repos/SH1FT-W/fluval/releases/latest')
           .then(function (r) { return r.ok ? r.json() : null; })
