@@ -193,7 +193,7 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
         self._last_restore: datetime | None = None
         self._commanding = 0
         self._fade: asyncio.Task[None] | None = None
-        self._fade_goal: tuple[Levels, datetime] | None = None  # target and end of a running transition
+        self._fade_goal: tuple[Levels, datetime, Levels] | None = None  # running transition: target, end, start
         self._fade_resume = False  # a restart interrupted it: go on with the first contact
         self._idle_unsub: CALLBACK_TYPE | None = None
         self._reconnect_unsub: CALLBACK_TYPE | None = None
@@ -284,24 +284,26 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
             "weather_fx": self.weather_fx,
             "weather_fx_minutes": self.weather_fx_minutes,
             "weather_fx_running": running,
-            "fade": {"levels": list(self._fade_goal[0]), "until": self._fade_goal[1].isoformat()}
+            "fade": {
+                "levels": list(self._fade_goal[0]),
+                "until": self._fade_goal[1].isoformat(),
+                "start": list(self._fade_goal[2]),
+            }
             if self._fade_goal
             else None,
         }
 
-    def _stored_fade(self, data: Any) -> tuple[Levels, datetime] | None:
-        """Target and end of a transition that was running when Home Assistant stopped."""
+    def _stored_fade(self, data: Any) -> tuple[Levels, datetime, Levels] | None:
+        """Target, end and start of a transition that was running when Home Assistant stopped."""
         if not isinstance(data, dict):
             return None
-        levels, until = data.get("levels"), dt_util.parse_datetime(str(data.get("until") or ""))
-        if (
-            not isinstance(levels, list)
-            or len(levels) != len(self.product.channels)
-            or until is None
-            or until.tzinfo is None
-        ):
+        levels, start = data.get("levels"), data.get("start")
+        until = dt_util.parse_datetime(str(data.get("until") or ""))
+        if not isinstance(levels, list) or not isinstance(start, list) or len(levels) != len(start):
             return None
-        return tuple(int(v) for v in levels), until
+        if len(levels) != len(self.product.channels) or until is None or until.tzinfo is None:
+            return None
+        return tuple(int(v) for v in levels), until, tuple(int(v) for v in start)
 
     def note(self, text: str, level: int = logging.INFO) -> None:
         """Entry in the diagnostics log (last 30) and in the HA log at the given level; texts in English."""
@@ -1050,13 +1052,15 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
     def _resume_fade(self) -> None:
         """Go on with a transition a restart interrupted, for the time left (none left: straight to the target)."""
         self._fade_resume = False
-        want = self.desired
-        have = self.state
-        changed = not self.hold and (have.mode, have.power, have.channels) != (want.mode, want.power, want.channels)
-        if self._fade_goal is None or want.mode != MANUAL or not want.power or want.effect or changed:
-            self._fade_goal = None  # something else was chosen meanwhile
+        if self._fade_goal is None:
             return
-        target, until = self._fade_goal
+        have = self.state
+        ours = have.mode == MANUAL and have.power and not have.effect and have.channels is not None
+        if not self.hold and not (ours and _on_the_way(have.channels or (), self._fade_goal[2], self._fade_goal[0])):
+            self._fade_goal = None  # changed on the lamp meanwhile: that stays
+            self._save()
+            return
+        target, until, _ = self._fade_goal
         start = self.shown_levels if self.state.power else self.product.off_levels
         left = max(0.0, (until - dt_util.utcnow()).total_seconds())
         largest = max(abs(t - c) for t, c in zip(target, start, strict=True))
@@ -1079,7 +1083,7 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
             self.desired.last_on = target
         await self.async_set_levels(_mix(start, target, 1 / steps), cancel_fade=False, step=True)
         if steps > 1:
-            self._fade_goal = (target, dt_util.utcnow() + timedelta(seconds=seconds - seconds / steps))
+            self._fade_goal = (target, dt_util.utcnow() + timedelta(seconds=seconds - seconds / steps), start)
             self._save()
             self._fade = self.config_entry.async_create_background_task(
                 self.hass, self._run_fade(start, target, steps, seconds / steps), f"{DOMAIN} Übergang"
@@ -1136,3 +1140,13 @@ def _mix(a: Levels, b: Levels, f: float) -> Levels:
 
 
 __all__ = ["KEY_CHANNELS", "Desired", "FluvalCoordinator"]
+
+
+def _on_the_way(levels: Levels, start: Levels, target: Levels) -> bool:
+    """These levels are a step of the transition from start to target (rounding: 1 % per channel)."""
+    largest = max(range(len(target)), key=lambda i: abs(target[i] - start[i]))
+    if len(levels) != len(target) or target[largest] == start[largest]:
+        return levels == target
+    done = (levels[largest] - start[largest]) / (target[largest] - start[largest])
+    way = zip(levels, _mix(start, target, done), strict=True)
+    return 0 <= done <= 1 and all(abs(have - step) <= 1 for have, step in way)

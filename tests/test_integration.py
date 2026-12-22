@@ -1199,6 +1199,55 @@ async def test_mode_change_ends_stored_fade(hass: HomeAssistant, prod, lamp: Fak
     assert hass.states.get(MODE).state == "professional" and lamp.power is True
 
 
-@pytest.mark.parametrize("bad", ["x", {}, {"levels": [1], "until": "2026-01-01T00:00:00+00:00"}, {"levels": [1] * 5}])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "x",
+        {},
+        {"levels": [1], "until": "2026-01-01T00:00:00+00:00"},
+        {"levels": [1] * 5},
+        {"levels": [1] * 5, "start": [1] * 5},
+    ],
+)
 async def test_broken_fade_data_is_ignored(hass: HomeAssistant, prod, bad: object):
     assert prod.runtime_data._stored_fade(bad) is None
+
+
+@pytest.mark.parametrize("hold", [True, False])
+async def test_fade_end_missed_is_made_up_for(
+    hass: HomeAssistant, prod, lamp: FakeLamp, freezer: FrozenDateTimeFactory, hold: bool
+):
+    """The lamp is away for the last steps of a sunset: it goes off as soon as it is back."""
+    prod.runtime_data.set_hold(hold)
+    await call(hass, "light", "turn_off", LIGHT, transition=20)
+    for _ in range(5):
+        await tick(hass, freezer, 2)
+    lamp.offline = True
+    lamp.client.drop()
+    for _ in range(8):
+        await tick(hass, freezer, 2)
+    lamp.offline = False
+    for _ in range(30):
+        await tick(hass, freezer, 60)
+    assert lamp.power is False
+
+
+@pytest.mark.parametrize("change", ["mix", "off", "professional"])
+async def test_change_in_app_beats_stored_fade(
+    hass: HomeAssistant, prod, lamp: FakeLamp, freezer: FrozenDateTimeFactory, change: str
+):
+    prod.runtime_data.set_hold(False)
+    await call(hass, "light", "turn_off", LIGHT, transition=600)
+    assert await hass.config_entries.async_unload(prod.entry_id)
+    if change == "mix":
+        lamp.channels = [0, 0, 50, 0, 0]
+    elif change == "off":
+        lamp.power = False
+    else:
+        lamp.mode = 2
+    kept = (lamp.mode, lamp.power, list(lamp.channels))
+    assert await hass.config_entries.async_setup(prod.entry_id)
+    await hass.async_block_till_done()
+    for _ in range(4):
+        await tick(hass, freezer, 200)
+    assert (lamp.mode, lamp.power, list(lamp.channels)) == kept
