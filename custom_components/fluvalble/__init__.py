@@ -3,18 +3,20 @@
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 from homeassistant.components.light import DOMAIN as LIGHT_DOMAIN
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, SupportsResponse
-from homeassistant.helpers import config_validation as cv, entity_registry as er, service
+from homeassistant.helpers import config_validation as cv, entity_registry as er, issue_registry as ir, service
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import slugify
 import voluptuous as vol
 
-from .const import CONF_KEEP_CONNECTED, DOMAIN, WEEKDAYS
-from .coordinator import FluvalCoordinator
+from .const import CONF_KEEP_CONNECTED, DOMAIN, STORAGE_VERSION, WEEKDAYS
+from .coordinator import FluvalCoordinator, unreachable_issue_id
 from .products import ALL_CHANNELS
 from .protocol import ALL_EFFECTS
 
@@ -152,6 +154,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: FluvalConfigEntry) -> bo
 
 async def async_unload_entry(hass: HomeAssistant, entry: FluvalConfigEntry) -> bool:
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: FluvalConfigEntry) -> None:
+    """Lamp removed: its stored state and its repair notice go with it (saved profiles are entry options)."""
+    ir.async_delete_issue(hass, DOMAIN, unreachable_issue_id(entry))
+    await Store[dict[str, Any]](hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}").async_remove()
 
 
 def _object_prefix(hass: HomeAssistant, entry: ConfigEntry, address: str) -> str:

@@ -72,7 +72,7 @@ async def prod(hass: HomeAssistant, registered, lamp: FakeLamp):
     assert await hass.config_entries.async_setup(registered.entry_id)
     await hass.async_block_till_done()
     yield registered
-    if registered.state.recoverable:
+    if registered.state.recoverable and hass.config_entries.async_get_entry(registered.entry_id):
         await hass.config_entries.async_unload(registered.entry_id)
         await hass.async_block_till_done()
 
@@ -183,6 +183,25 @@ async def test_stale_then_unavailable_and_repair_issue(
     assert hass.states.get(LIGHT).state == STATE_ON
     assert issues.async_get_issue(DOMAIN, f"unreachable_{ENTRY_ID}") is None
     assert prod.runtime_data.update_interval == timedelta(seconds=30)
+
+
+async def test_remove_entry_leaves_nothing_behind(
+    hass: HomeAssistant, prod, lamp: FakeLamp, freezer: FrozenDateTimeFactory, hass_storage
+):
+    """A lamp that is gone for good is the usual reason to remove it: neither its file nor its repair may stay."""
+    await lamp.client.disconnect()
+    lamp.offline = True
+    for _ in range(14):
+        await tick(hass, freezer, 300)
+    issue = (DOMAIN, f"unreachable_{ENTRY_ID}")
+    assert issue in ir.async_get(hass).issues
+    await hass.config_entries.async_unload(ENTRY_ID)
+    await hass.async_block_till_done()
+    assert f"{DOMAIN}.{ENTRY_ID}" in hass_storage
+    await hass.config_entries.async_remove(ENTRY_ID)
+    await tick(hass, freezer, 60)  # no delayed save brings the file back
+    assert f"{DOMAIN}.{ENTRY_ID}" not in hass_storage
+    assert issue not in ir.async_get(hass).issues
 
 
 async def test_long_outage_backoff_does_not_overflow(hass: HomeAssistant, prod):
@@ -1341,3 +1360,38 @@ async def test_change_in_app_beats_stored_fade(
     for _ in range(4):
         await tick(hass, freezer, 200)
     assert (lamp.mode, lamp.power, list(lamp.channels)) == kept
+
+
+async def test_remove_while_connecting(
+    hass: HomeAssistant, prod, lamp: FakeLamp, freezer: FrozenDateTimeFactory, hass_storage
+):
+    """HA waits 10 s at most; a connection attempt over a proxy that fails later must not bring the repair back."""
+    await lamp.client.disconnect()
+    lamp.offline = True
+    for _ in range(14):
+        await tick(hass, freezer, 300)
+    issue = (DOMAIN, f"unreachable_{ENTRY_ID}")
+    assert issue in ir.async_get(hass).issues
+    coordinator = prod.runtime_data
+    started, answer = asyncio.Event(), asyncio.Event()
+
+    async def slow(*_args, **_kwargs):
+        started.set()
+        await answer.wait()
+        raise FluvalError("no slot")
+
+    with patch.object(coordinator.link, "_connect", slow):
+        prod.async_create_task(hass, coordinator.async_refresh(), "connect")
+        await started.wait()
+        removal = hass.async_create_background_task(hass.config_entries.async_remove(ENTRY_ID), "remove")
+        for _ in range(50):
+            await asyncio.sleep(0)
+        freezer.tick(11)
+        for _ in range(50):
+            await asyncio.sleep(0)
+        assert removal.done()
+        answer.set()
+        await hass.async_block_till_done()
+    await tick(hass, freezer, 60)
+    assert issue not in ir.async_get(hass).issues
+    assert f"{DOMAIN}.{ENTRY_ID}" not in hass_storage

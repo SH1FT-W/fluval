@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Fix:** removing a lamp left its stored state (`.storage/fluvalble.<id>`) and, if it was unreachable, its notice under
+  Repairs behind. Both now go with it.
+
 ## 26.12.7 – 22.12.2026
 
 - **Fix:** a scene (or one action with several channel sliders as target) set only the last channel, and the lamp ran

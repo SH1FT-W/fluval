@@ -159,6 +159,10 @@ def _input_error(err: protocol.ProtocolError, fallback: str) -> HomeAssistantErr
     )
 
 
+def unreachable_issue_id(entry: ConfigEntry) -> str:
+    return f"unreachable_{entry.entry_id}"
+
+
 class FluvalCoordinator(DataUpdateCoordinator[LampState]):
     """Fragt die Lampe ab, nimmt ihre Meldungen an und führt alle Befehle aus."""
 
@@ -280,6 +284,8 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
         await self.link.stop()
 
     def _save(self) -> None:
+        if self._stopping:
+            return  # async_stop wrote the last state
         self._store.async_delay_save(self._snapshot, 2)
 
     def _snapshot(self) -> dict[str, Any]:
@@ -364,6 +370,11 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
             self._resume_fade()
         return self.state
 
+    @property
+    def _removed(self) -> bool:
+        """Entry deleted: a poll or command still running must not bring its files or repair notices back."""
+        return self.hass.config_entries.async_get_entry(self.config_entry.entry_id) is None
+
     def _failure(self, err: FluvalError) -> None:
         self.stats.failures_in_row += 1
         self.stats.last_error = str(err)
@@ -372,7 +383,7 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
             steps = min(self.stats.failures_in_row - BACKOFF_AFTER + 1, BACKOFF_MAX_STEPS)
             self.update_interval = min(POLL_MAX, self._base_interval * 2**steps)
         since = self.last_contact or self.started
-        if dt_util.utcnow() - since >= UNREACHABLE_ISSUE:
+        if dt_util.utcnow() - since >= UNREACHABLE_ISSUE and not self._removed:
             ir.async_create_issue(
                 self.hass,
                 DOMAIN,
@@ -397,7 +408,7 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
 
     @property
     def _issue_id(self) -> str:
-        return f"unreachable_{self.config_entry.entry_id}"
+        return unreachable_issue_id(self.config_entry)
 
     # --- Meldungen der Lampe ---------------------------------------------------------------------------------
 

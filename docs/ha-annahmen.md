@@ -32,6 +32,7 @@ Worauf sich dieses Repo bei Home Assistant verlässt. Bei jeder Änderung am Cod
 | Entity-Registry `async_get_entity_id("light", DOMAIN, unique_id)` für das Präfix neuer Entity-IDs. | `__init__.py` `_object_prefix` | `tests/test_integration.py` (Fixture `registered`) |
 | `_unrecorded_attributes` einer Entität hält Attribute aus der Recorder-Datenbank heraus, im Zustand bleiben sie | `binary_sensor.py` | `tests/test_integration.py::test_last_contact_is_not_recorded` |
 | Eine Szene und eine Aktion mit mehreren Entitäten als Ziel rufen die Entitäten gleichzeitig auf (`PARALLEL_UPDATES = 0`), nicht nacheinander. Regler, die nur gemeinsam gesendet werden können, werden darum zu einem Befehl gesammelt (`asyncio.sleep(0)`). | `coordinator.py` `async_set_channel` | `tests/test_integration.py` `test_scene_sets_all_channels` |
+| `async_remove_entry` läuft beim Entfernen eines Eintrags nach dem Entladen, auch wenn er nie geladen war; HA räumt selbst weder eigene `Store`-Dateien noch Reparaturhinweise weg. Der Eintrag ist dabei schon aus `async_get_entry` verschwunden; laufende Verbindungsversuche laufen weiter (HA wartet höchstens 10 s) und dürfen Datei und Hinweis nicht neu anlegen | `__init__.py` `async_remove_entry`, `coordinator.py` `_removed` | `test_integration.py::test_remove_entry_leaves_nothing_behind`, `::test_remove_while_connecting` |
 
 ## Fremde Integrationen
 
