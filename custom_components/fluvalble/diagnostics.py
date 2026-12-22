@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from homeassistant.components.diagnostics import async_redact_data
@@ -10,13 +11,25 @@ from homeassistant.core import HomeAssistant
 from . import FluvalConfigEntry
 
 REDACT = {"mac", "manufacturer_data", "service_uuids", "service_data"}
+_MAC = re.compile(r"(?<![0-9A-F])(?:[0-9A-F]{2}([:_-]))(?:[0-9A-F]{2}\1){4}[0-9A-F]{2}(?![0-9A-F])", re.IGNORECASE)
+
+
+def _hide_addresses(data: Any, seen: dict[str, str]) -> Any:
+    """Bluetooth addresses (lamp, proxies, inside error texts) become "address 1", "address 2", ..."""
+    if isinstance(data, dict):
+        return {_hide_addresses(k, seen): _hide_addresses(v, seen) for k, v in data.items()}
+    if isinstance(data, (list, tuple)):
+        return [_hide_addresses(v, seen) for v in data]
+    if isinstance(data, str):
+        return _MAC.sub(lambda m: seen.setdefault(re.sub("[_-]", ":", m[0]).upper(), f"address {len(seen) + 1}"), data)
+    return data
 
 
 async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: FluvalConfigEntry) -> dict[str, Any]:
     c = entry.runtime_data
     s = c.state
     link = c.link
-    return {
+    data = {
         "product": {
             "id": c.product.product_id,
             "model": c.product.model,
@@ -61,3 +74,5 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: FluvalC
             "log": c.stats.log,
         },
     }
+    result: dict[str, Any] = _hide_addresses(data, {})
+    return result

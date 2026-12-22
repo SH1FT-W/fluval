@@ -738,6 +738,22 @@ async def test_diagnostics(hass: HomeAssistant, prod, lamp: FakeLamp):
     assert "took over" in diag["stats"]["log"][0]
 
 
+async def test_diagnostics_without_addresses(hass: HomeAssistant, prod, lamp: FakeLamp):
+    """Users attach the file to a public issue: no address of the lamp or a proxy, also not inside error texts."""
+    c = prod.runtime_data
+    c.link.source_id = "02:00:00:00:00:A1"
+    c.link.preferred = "02:00:00:00:00:a1"
+    c.link.last_error = "BleakError: 02:00:00:00:00:02 not found"
+    c.stats.log.append("dev_02_00_00_00_00_02 gone")
+    diag = await async_get_config_entry_diagnostics(hass, prod)
+    text = json.dumps(diag)
+    assert not re.search(r"(?:[0-9A-F]{2}[:_-]){5}[0-9A-F]{2}", text, re.IGNORECASE)
+    # Still comparable: the same address gets the same placeholder
+    assert diag["connection"]["source_id"] == diag["connection"]["preferred_proxy"] == "address 1"
+    assert diag["connection"]["last_error"] == "BleakError: address 2 not found"
+    assert diag["stats"]["log"][-1] == "dev_address 2 gone"
+
+
 async def test_on_demand_disconnects_when_idle(hass: HomeAssistant, lamp: FakeLamp, freezer: FrozenDateTimeFactory):
     entry = old_entry(active_time=120)
     entry.add_to_hass(hass)

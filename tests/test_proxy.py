@@ -155,7 +155,8 @@ async def test_fallback_then_back_to_preferred(hass: HomeAssistant, lamp: FakeLa
     assert link.connected and link.source_id == PROXY_B
     assert link.preferred_retry_at is not None and not link.should_return
     diag = await ble_diag(hass, entry)
-    assert diag["preferred_proxy"] == PROXY_A and diag["source_id"] == PROXY_B
+    # Which proxy is which stays visible, the addresses do not
+    assert diag["preferred_proxy"] == "address 1" and diag["source_id"] == "address 2"
 
     lamp.via, lamp.via_name = PROXY_A, "esp32-proxy-a"
     freezer.tick(PREFERRED_RETRY)
