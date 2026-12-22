@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 26.12.8 – 22.12.2026
+
 - **Fix:** removing a lamp left its stored state (`.storage/fluvalble.<id>`) and, if it was unreachable, its notice under
   Repairs behind. Both now go with it.
 
