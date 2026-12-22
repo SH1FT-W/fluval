@@ -181,6 +181,8 @@ async def test_options_rename(hass: HomeAssistant, loaded):
     flow = result["flow_id"]
     result = await hass.config_entries.options.async_configure(flow, {"name": "Normal", "delete": False})
     assert result["errors"] == {"name": "name_taken"}
+    # The refused name stays in the form
+    assert next(k for k in result["data_schema"].schema if k == "name").description["suggested_value"] == "Normal"
     result = await hass.config_entries.options.async_configure(flow, {"name": "  ", "delete": False})
     assert result["errors"] == {"name": "name_empty"}
     result = await hass.config_entries.options.async_configure(flow, {"name": " Ferien ", "delete": False})

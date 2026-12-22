@@ -4,7 +4,7 @@
     "step": {
       "bluetooth_confirm": {
         "title": "Fluval found",
-        "description": "Set up {name}?"
+        "description": "Set up {name}?\n\nClose the Fluval app on every phone first: the lamp allows only one connection."
       },
       "user": {
         "title": "Choose lamp",

@@ -6,6 +6,8 @@
   through one command per channel. Sliders set at the same moment now go to the lamp together in one command.
 - **Fix:** the diagnostics file contained the Bluetooth address of the proxy, and error texts could contain the lamp's.
   They are now replaced by "address 1", "address 2" and so on, so the file can be attached to a public issue.
+- Setup says to close the Fluval app first (the lamp allows only one connection), and a refused name for a profile or a
+  colour preset stays in the form, so it can be corrected instead of typed again.
 
 ## 26.12.6 – 22.12.2026
 

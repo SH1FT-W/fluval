@@ -4,7 +4,7 @@
     "step": {
       "bluetooth_confirm": {
         "title": "Fluval détectée",
-        "description": "Configurer {name} ?"
+        "description": "Configurer {name} ?\n\nFermez d'abord l'application Fluval sur tous les téléphones : la lampe n'accepte qu'une seule connexion."
       },
       "user": {
         "title": "Choisir la lampe",

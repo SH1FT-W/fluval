@@ -4,7 +4,7 @@
     "step": {
       "bluetooth_confirm": {
         "title": "Fluval gefunden",
-        "description": "{name} einrichten?"
+        "description": "{name} einrichten?\n\nVorher die Fluval-App auf allen Handys schließen: Die Lampe erlaubt nur eine Verbindung."
       },
       "user": {
         "title": "Lampe wählen",

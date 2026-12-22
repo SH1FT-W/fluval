@@ -229,7 +229,10 @@ class FluvalOptionsFlow(OptionsFlowWithReload):
                 return self._save(presets=[*saved, new_preset])
         return self.async_show_form(
             step_id="save_preset",
-            data_schema=vol.Schema({vol.Required("name"): TextSelector()}),
+            # After an error the name stays, so it can be corrected
+            data_schema=self.add_suggested_values_to_schema(
+                vol.Schema({vol.Required("name"): TextSelector()}), user_input
+            ),
             errors=errors,
             description_placeholders={"levels": levels_text},
         )
@@ -281,7 +284,7 @@ class FluvalOptionsFlow(OptionsFlowWithReload):
         )
         return self.async_show_form(
             step_id="preset",
-            data_schema=schema,
+            data_schema=self.add_suggested_values_to_schema(schema, user_input),
             errors=errors,
             description_placeholders={"name": preset.name, "levels": preset_store.describe(preset)},
         )
@@ -332,7 +335,7 @@ class FluvalOptionsFlow(OptionsFlowWithReload):
         )
         return self.async_show_form(
             step_id="profile",
-            data_schema=schema,
+            data_schema=self.add_suggested_values_to_schema(schema, user_input),
             errors=errors,
             description_placeholders={"name": profile.name, "points": profile_store.describe(profile)},
         )

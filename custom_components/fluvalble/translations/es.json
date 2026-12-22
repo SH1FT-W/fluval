@@ -4,7 +4,7 @@
     "step": {
       "bluetooth_confirm": {
         "title": "Fluval encontrada",
-        "description": "¿Configurar {name}?"
+        "description": "¿Configurar {name}?\n\nCierra antes la app Fluval en todos los teléfonos: la lámpara solo admite una conexión."
       },
       "user": {
         "title": "Elegir lámpara",

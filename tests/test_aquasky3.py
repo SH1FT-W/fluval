@@ -1105,9 +1105,13 @@ async def test_aquasky_presets_builtin_onboard_and_custom(
     assert (await hass.config_entries.options.async_configure(flow, {"name": "x" * (PROFILE_NAME_MAX + 1)}))[
         "errors"
     ] == {"name": "name_too_long"}
-    assert (await hass.config_entries.options.async_configure(flow, {"name": "Balanced Community"}))["errors"] == {
-        "name": "preset_name_taken"
-    }
+    result = await hass.config_entries.options.async_configure(flow, {"name": "Balanced Community"})
+    assert result["errors"] == {"name": "preset_name_taken"}
+    # The refused name stays in the form
+    assert (
+        next(k for k in result["data_schema"].schema if k == "name").description["suggested_value"]
+        == "Balanced Community"
+    )
     result = await hass.config_entries.options.async_configure(flow, {"name": "Tank Night"})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
