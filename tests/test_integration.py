@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import asyncio
 from datetime import timedelta
 import json
@@ -659,7 +660,7 @@ async def test_diagnostics(hass: HomeAssistant, prod, lamp: FakeLamp):
     assert diag["state"]["channels"] == [22, 77, 100, 66, 44]
     assert diag["connection"]["source"] == "esp32-bluetooth-proxy-0000a1"
     assert diag["desired"]["channels"] == [22, 77, 100, 66, 44]
-    assert "übernommen" in diag["stats"]["log"][0]
+    assert "took over" in diag["stats"]["log"][0]
 
 
 async def test_on_demand_disconnects_when_idle(hass: HomeAssistant, lamp: FakeLamp, freezer: FrozenDateTimeFactory):
@@ -769,7 +770,7 @@ async def test_weather_effect_start_failure_resets(hass: HomeAssistant, prod, la
         hass.states.async_set("weather.wetterstation", "lightning", {})
         await hass.async_block_till_done()
     assert coordinator._fx_effect == 0 and coordinator._fx_cancel is None
-    assert warning.call_count == 1 and "Wetter-Effekt nicht gestartet" in warning.call_args.args[0]
+    assert warning.call_count == 1 and "weather effect not started" in warning.call_args.args[0]
     assert lamp.effect == 0
 
 
@@ -1136,3 +1137,18 @@ async def test_error_details_are_english(hass: HomeAssistant, registered, lamp: 
         await set_value(hass, "blue", 60)
     assert refused.value.translation_key == "not_confirmed"
     assert refused.value.translation_placeholders == {"state": f"manual on {'/'.join(map(str, lamp.channels))}"}
+
+
+def test_log_texts_are_english():
+    """Diagnostics log, warnings and errors end up in bug reports (debug lines are for developers)."""
+    german = ("Profil ", "gespeichert", "Lampe", "Wetter", "nicht", "Eintrag", "Neu ", "Zustand", "Effekte")
+    checked = 0
+    for source in (ROOT / "custom_components/fluvalble").glob("*.py"):
+        for node in ast.walk(ast.parse(source.read_text(encoding="utf-8"))):
+            if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.args):
+                continue
+            if node.func.attr in ("note", "info", "warning", "error", "exception"):
+                text = ast.unparse(node.args[0])
+                assert text.isascii() and not any(word in text for word in german), text
+                checked += 1
+    assert checked >= 20

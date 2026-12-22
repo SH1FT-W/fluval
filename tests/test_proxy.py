@@ -92,7 +92,7 @@ def test_missing_private_api_warns_once(ha_client):
         assert _client_class(MAC, PROXY_A) is PlainClient
         assert _client_class(MAC, PROXY_A) is PlainClient
         assert _client_class(MAC, None) is PlainClient  # ohne Wunsch-Proxy nichts zu melden
-    assert warning.call_count == 1 and "bevorzugter Proxy nicht verfügbar" in warning.call_args.args[0]
+    assert warning.call_count == 1 and "preferred proxy not available" in warning.call_args.args[0]
     ble._warned_private_api = False
 
 
@@ -164,7 +164,7 @@ async def test_fallback_then_back_to_preferred(hass: HomeAssistant, lamp: FakeLa
     await tick(hass, freezer)
     assert lamp.connects == connects + 1
     assert link.source_id == PROXY_A and not link.should_return
-    assert any("zurück zum bevorzugten Proxy" in line for line in c.stats.log)
+    assert any("back to the preferred proxy" in line for line in c.stats.log)
     await hass.config_entries.async_unload(entry.entry_id)
 
 

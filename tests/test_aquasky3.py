@@ -1167,7 +1167,7 @@ async def test_aquasky_unreadable_presets_logged_on_start(hass: HomeAssistant, f
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
     assert [p.name for p in entry.runtime_data.color_presets] == ["Good"]
-    assert any("1 ungültige Farb-Presets" in line for line in entry.runtime_data.stats.log)
+    assert any("1 unreadable color presets" in line for line in entry.runtime_data.stats.log)
     await hass.config_entries.async_unload(entry.entry_id)
 
 

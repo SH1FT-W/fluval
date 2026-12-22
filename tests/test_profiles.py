@@ -315,7 +315,7 @@ async def test_options_profiles_emptied_meanwhile(hass: HomeAssistant, loaded):
 )
 async def test_broken_profiles_logged_on_start(hass: HomeAssistant, loaded):
     assert [p.name for p in loaded.runtime_data.profiles] == ["Gut"]
-    assert any("1 ungültige" in line for line in loaded.runtime_data.stats.log)
+    assert any("1 unreadable" in line for line in loaded.runtime_data.stats.log)
 
 
 FUTURE = {"name": "Zukunft", "points": [[600, 1, 2, 3, 4, 5, 6]]}  # e.g. written by a later version

@@ -175,5 +175,5 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if entry.minor_version < 2:
         active_time = entry.options.get("active_time", 0)
         hass.config_entries.async_update_entry(entry, options={CONF_KEEP_CONNECTED: active_time == 0}, minor_version=2)
-        _LOGGER.info("Eintrag %s übernommen", entry.title)
+        _LOGGER.info("Entry %s taken over", entry.title)
     return True

@@ -225,9 +225,9 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
         self._resume_weather_effect(stored.get("weather_fx_running"))
         if skipped := len(profile_store.unreadable(self.config_entry.options, len(self.product.channels))):
             # Not shown, but kept in the options as they are (profile_store.dump); say so instead of silently.
-            self.note(f"{skipped} ungültige Profile in den Optionen übersprungen", logging.WARNING)
+            self.note(f"{skipped} unreadable profiles in the options skipped", logging.WARNING)
         if skipped_presets := len(preset_store.unreadable(self.config_entry.options, len(self.product.channels))):
-            self.note(f"{skipped_presets} ungültige Farb-Presets in den Optionen übersprungen", logging.WARNING)
+            self.note(f"{skipped_presets} unreadable color presets in the options skipped", logging.WARNING)
         if weather := self.config_entry.options.get(CONF_WEATHER):
             self.config_entry.async_on_unload(async_track_state_change_event(self.hass, weather, self._weather_event))
         self.config_entry.async_on_unload(
@@ -281,7 +281,7 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
         }
 
     def note(self, text: str, level: int = logging.INFO) -> None:
-        """Eintrag ins Diagnose-Protokoll (letzte 30) und ins HA-Log mit der angegebenen Stufe."""
+        """Entry in the diagnostics log (last 30) and in the HA log at the given level; texts in English."""
         stamp = dt_util.now().strftime("%d.%m. %H:%M:%S")
         self.stats.log = [*self.stats.log[-29:], f"{stamp} {text}"]
         _LOGGER.log(level, "%s: %s", self.config_entry.title, text)
@@ -310,7 +310,7 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
         try:
             if self.link.should_return:
                 # Läuft über einen Ersatz-Proxy: kurz trennen, damit der bevorzugte wieder zum Zug kommt.
-                self.note(f"zurück zum bevorzugten Proxy (bisher {self.link.source})")
+                self.note(f"back to the preferred proxy (was {self.link.source})")
                 await self.link.disconnect()
             await self.link.status()
             if self.clock_synced is None or dt_util.utcnow() - self.clock_synced > timedelta(hours=24):
@@ -350,7 +350,7 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
 
     def _success(self) -> None:
         if self.stats.failures_in_row >= BACKOFF_AFTER:
-            self.note(f"wieder erreichbar nach {self.stats.failures_in_row} Fehlversuchen")
+            self.note(f"reachable again after {self.stats.failures_in_row} failed attempts")
         self.stats.failures_in_row = 0
         self.update_interval = self._base_interval
         ir.async_delete_issue(self.hass, DOMAIN, self._issue_id)
@@ -378,7 +378,7 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
                 effect=self.state.effect or 0,
                 last_on=self.state.channels if any(self.state.channels or ()) else None,
             )
-            self.note(f"Zustand der Lampe übernommen: {self._describe(self.state)}")
+            self.note(f"took over the state of the lamp: {self._describe(self.state)}")
             self._save()
         if not self.link.busy and not self._commanding:
             # Von selbst gesendete Meldung (nicht Antwort auf unsere Abfrage): sofort zeigen; das Prüfen
@@ -486,7 +486,7 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
             return
         self._last_restore = dt_util.utcnow()
         self.stats.restores += 1
-        self.note(f"Lampe weicht ab ({self._describe(self.state)}), stelle wieder her: {self._describe_desired()}")
+        self.note(f"lamp differs ({self._describe(self.state)}), restoring: {self._describe_desired()}")
         try:
             await self._send(frames)
         except FluvalError as err:
@@ -523,7 +523,7 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
         try:
             await self._send(frames)
             if not check(self.state):
-                self.note(f"Lampe hat den Befehl nicht übernommen ({self._describe(self.state)}), zweiter Versuch")
+                self.note(f"lamp did not take the command ({self._describe(self.state)}), second try")
                 await self._send(frames)
         except FluvalError as err:
             self.stats.last_error = str(err)
@@ -648,7 +648,7 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
             raise _input_error(err, "bad_windows") from err
         wanted = protocol.decode_effect_schedule(blob)
         await self._command([{self.product.wire.key_effect_schedule: blob}], lambda s: s.effect_windows == wanted)
-        self.note(f"Zeitgesteuerte Effekte gespeichert: {len(windows)} Zeitfenster")
+        self.note(f"timed effects saved: {len(windows)} windows")
 
     # --- Profi-Programm (Tagesablauf in der Lampe, wie in der App) ----------------------------------------
 
@@ -661,7 +661,7 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
             raise _input_error(err, "bad_points") from err
         wanted = w.decode_pro(frame)
         await self._command([frame], lambda s: s.pro == wanted)
-        self.note(f"Profi-Programm gespeichert: {len(points)} Stützpunkte")
+        self.note(f"professional program saved: {len(points)} points")
         if activate:
             await self.async_set_mode(PROFESSIONAL)
 
@@ -678,7 +678,7 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
             raise _input_error(err, "bad_auto") from err
         wanted = w.decode_auto(frame)
         await self._command([frame], lambda s: s.auto == wanted)
-        self.note("Automatik-Programm gespeichert")
+        self.note("automatic program saved")
         if activate:
             await self.async_set_mode("automatic")
 
@@ -758,7 +758,7 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
                 ),
             },
         )
-        self.note(f"Farb-Preset „{chosen}“ gespeichert: {preset_store.describe(preset)}")
+        self.note(f'color preset "{chosen}" saved: {preset_store.describe(preset)}')
         self.async_update_listeners()
         return chosen
 
@@ -784,7 +784,7 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="unknown_profile", translation_placeholders={"name": name}
             )
-        self.note(f"Profil „{name}“ wird geladen")
+        self.note(f'loading profile "{name}"')
         await self.async_set_pro_program(list(profile.points), activate=True)
 
     async def async_save_profile(self, name: str | None = None) -> str:
@@ -856,7 +856,7 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
                 ),
             },
         )
-        self.note(f"Profil „{chosen}“ gespeichert: {len(profile.points)} Stützpunkte")
+        self.note(f'profile "{chosen}" saved: {len(profile.points)} points')
         self.async_update_listeners()
         return chosen
 
@@ -946,9 +946,9 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
                 # mode or power may have been changed by the user meanwhile.
                 self.desired.effect = before
                 self._save()
-            _LOGGER.warning("%s: Wetter-Effekt nicht gestartet: %s", self.name, err)
+            _LOGGER.warning("%s: weather effect not started: %s", self.name, err)
             return
-        self.note(f"Wetter-Effekt {self.product.effect_names.get(effect)} für {self.weather_fx_minutes} Minuten")
+        self.note(f"weather effect {self.product.effect_names.get(effect)} for {self.weather_fx_minutes} minutes")
         assert self._fx_until is not None
         delay = max(0.0, (self._fx_until - dt_util.utcnow()).total_seconds())
         self._fx_cancel = async_call_later(self.hass, delay, self._weather_end)
@@ -969,7 +969,7 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
         try:
             await self.async_set_effect(0)
         except HomeAssistantError as err:
-            _LOGGER.warning("%s: Wetter-Effekt nicht beendet: %s", self.name, err)
+            _LOGGER.warning("%s: weather effect not ended: %s", self.name, err)
 
     async def async_set_mode(self, mode: str) -> None:
         self._cancel_fade()
@@ -989,7 +989,7 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
 
     async def async_reconnect(self) -> None:
         """Verbindung frisch aufbauen (ersetzt das Neuladen der Integration bei hängender Verbindung)."""
-        self.note("Neu verbinden angefordert")
+        self.note("reconnect requested")
         self.link.reset_preferred()
         await self.link.disconnect()
         await self.async_refresh()
@@ -1049,7 +1049,7 @@ class FluvalCoordinator(DataUpdateCoordinator[LampState]):
             try:
                 await self.async_set_levels(target, cancel_fade=False, step=True)
             except HomeAssistantError as err:
-                _LOGGER.warning("%s: Zielwert des Übergangs nicht gesetzt: %s", self.config_entry.title, err)
+                _LOGGER.warning("%s: target of the transition not set: %s", self.config_entry.title, err)
 
     async def _sleep(self, seconds: float) -> None:
         """Warten über den HA-Zeitplaner (in Tests per Zeitsprung steuerbar)."""

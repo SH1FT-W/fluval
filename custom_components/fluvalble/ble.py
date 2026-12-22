@@ -412,7 +412,7 @@ class FluvalLink:
             self._on_status(frame)
         except Exception:
             # Rückruf aus bleak: ein Fehler beim Verarbeiten darf die Verbindung nicht mitreißen.
-            _LOGGER.exception("%s: Rückmeldung nicht verarbeitbar: %s", self.name, frame)
+            _LOGGER.exception("%s: could not process the notification: %s", self.name, frame)
 
     def _on_disconnected(self, client: BleakClient) -> None:
         if client is not self._client:
@@ -479,8 +479,8 @@ def _client_class(address: str, preferred: str | None) -> type[BleakClient]:
         if not _warned_private_api:
             _warned_private_api = True
             _LOGGER.warning(
-                "%s: bevorzugter Proxy nicht verfügbar, Home Assistant hat seine Bluetooth-Interna geändert "
-                "(Methode _async_get_best_available_backend_and_device fehlt); die automatische Wahl übernimmt",
+                "%s: preferred proxy not available, Home Assistant changed its Bluetooth internals "
+                "(method _async_get_best_available_backend_and_device is missing); the automatic choice takes over",
                 address,
             )
         return base
