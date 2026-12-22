@@ -11,7 +11,6 @@ Entity-IDs, Verlauf, Gerät, Automationen und Skripte bleiben. Für 547 darf sic
 - Repo ist **öffentlich**: nichts Persönliches ins Repo (keine Namen, echten MACs/IPs, Proxy-Namen, Heimnetz-Details,
   lokalen Pfade). Testdaten bleiben fiktiv (MAC 02:00:00:00:00:01, Proxys 02:00:00:00:00:A1/B2).
 - README, CHANGELOG, Release-Notizen, Issue-Texte und Commit-Texte auf Englisch.
-- Lokal committen ok, Push und Releases nur nach Rückfrage.
 - **Nie zu einer echten Lampe verbinden, die gerade von einer anderen Home-Assistant-Instanz genutzt wird** (nur eine
   Bluetooth-Verbindung erlaubt). Tests nur gegen die Attrappe (`tests/conftest.py`).
 
@@ -40,8 +39,7 @@ Entity-IDs, Verlauf, Gerät, Automationen und Skripte bleiben. Für 547 darf sic
   gerendert (Icon = nur das runde Zeichen).
 
 ## Version
-Versionen über `tools/next-version` (Regeln in der globalen CLAUDE.md); Tag + Release-Titel = genau die
-manifest-Version. `CHANGELOG.md` `## YY.M.N – DD.MM.YYYY`, englisch. Die Versions-Badge im README und die
+`CHANGELOG.md` `## YY.M.N – DD.MM.YYYY`, englisch. Die Versions-Badge im README und die
 Versionszeile der Projektseite (`docs/index.html`) lesen die manifest.json selbst.
 
 ## Prüfen vor „fertig“
@@ -57,7 +55,4 @@ Versionszeile der Projektseite (`docs/index.html`) lesen die manifest.json selbs
   Abdeckungsgrenze 96 %, plus hassfest, montags Frühwarnung gegen die neueste HA.
 - `tools/next-version` und `tools/pruefe-uebersetzungen.py` sind byteidentische Kopien der Vorlagen
   (`repo-vorlagen/vorlagen/abgleich.sh`).
-- README-Bilder aus `docs/readme-images.json` mit `theme/v2/readme-images/render.mjs <repo>` aus sh1ft-w.github.io:
-  Titel-Banner `docs/images/readme-title-{light,dark}.webp` (2560 × 880) plus `readme-title-social.png` (1280 × 640) für die
-  GitHub-Vorschau, aus `title.name`, `title.line` und drei `title.lanes`. README- und Seitenaufbau nach
-  `repo-vorlagen/readme-muster.md` (Design v2: Hero mit den drei Bahnen, kein Titelbild im Hero).
+- README, Projektseite und Bilder (`docs/readme-images.json`) nach `repo-vorlagen/readme-muster.md`.
